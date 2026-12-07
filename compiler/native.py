@@ -507,6 +507,7 @@ def link(ir, output, opt=3, keep_ir=None):
             str(object_file),
             str(RUNTIME / "mgrt.c"),
             str(RUNTIME / "raylib_wrap.c"),
+            str(RUNTIME / "extra_wrap.c"),
             "-lraylib", "-lm", "-ldl", "-lpthread", "-lGL", "-lX11",
         ]
         result = subprocess.run(command, capture_output=True, text=True)
