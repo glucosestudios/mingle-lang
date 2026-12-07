@@ -54,54 +54,54 @@ types.function raylib.gold = std.function((), types.int, {
     return(raylib.color(255, 203, 0, 255));
 });
 
-# ---------- window ----------
-
 types.function raylib.initWindow = core.compiler.intrinsic((types.int width, types.int height, types.string title), types.void, {
     core.compiler.emit("RL_INIT");
+    core.compiler.emit("PUSH_VOID");
 });
 
 types.function raylib.closeWindow = core.compiler.intrinsic((), types.void, {
     core.compiler.emit("RL_CLOSE");
-});
-
-types.function raylib.windowShouldClose = core.compiler.intrinsic((), types.bool, {
-    core.compiler.emit("RL_SHOULD_CLOSE");
+    core.compiler.emit("PUSH_VOID");
 });
 
 types.function raylib.setTargetFPS = core.compiler.intrinsic((types.int fps), types.void, {
     core.compiler.emit("RL_SET_FPS");
+    core.compiler.emit("PUSH_VOID");
 });
-
-# ---------- drawing ----------
 
 types.function raylib.beginDrawing = core.compiler.intrinsic((), types.void, {
     core.compiler.emit("RL_BEGIN");
+    core.compiler.emit("PUSH_VOID");
 });
 
 types.function raylib.endDrawing = core.compiler.intrinsic((), types.void, {
     core.compiler.emit("RL_END");
+    core.compiler.emit("PUSH_VOID");
 });
 
 types.function raylib.clearBackground = core.compiler.intrinsic((types.int color), types.void, {
     core.compiler.emit("RL_CLEAR");
+    core.compiler.emit("PUSH_VOID");
 });
 
 types.function raylib.drawRectangle = core.compiler.intrinsic((types.int x, types.int y, types.int w, types.int h, types.int color), types.void, {
     core.compiler.emit("RL_RECT");
+    core.compiler.emit("PUSH_VOID");
 });
 
 types.function raylib.drawText = core.compiler.intrinsic((types.string text, types.int x, types.int y, types.int fontSize, types.int color), types.void, {
     core.compiler.emit("RL_TEXT");
+    core.compiler.emit("PUSH_VOID");
 });
-
-# ---------- optional extras ----------
 
 types.function raylib.drawLine = core.compiler.intrinsic((types.int x1, types.int y1, types.int x2, types.int y2, types.int color), types.void, {
     core.compiler.emit("RL_LINE");
+    core.compiler.emit("PUSH_VOID");
 });
 
 types.function raylib.drawCircle = core.compiler.intrinsic((types.int cx, types.int cy, types.int radius, types.int color), types.void, {
     core.compiler.emit("RL_CIRCLE");
+    core.compiler.emit("PUSH_VOID");
 });
 
 types.function raylib.isKeyPressed = core.compiler.intrinsic((types.int key), types.bool, {
