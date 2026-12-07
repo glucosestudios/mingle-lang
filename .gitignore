@@ -1,5 +1,7 @@
 *.mgb
-mbvm/mbvm
+runtime/mbvm
 /prompt.md
 __pycache__/
 *.py[cod]
+/mbvm
+/mglc
