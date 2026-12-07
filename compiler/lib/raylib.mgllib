@@ -8,51 +8,22 @@ types.function raylib.color = std.function((types.int r, types.int g, types.int 
     return(r * 16777216 + g * 65536 + b * 256 + a);
 });
 
-types.function raylib.white = std.function((), types.int, {
-    return(raylib.color(255, 255, 255, 255));
-});
-types.function raylib.black = std.function((), types.int, {
-    return(raylib.color(0, 0, 0, 255));
-});
-types.function raylib.red = std.function((), types.int, {
-    return(raylib.color(230, 41, 55, 255));
-});
-types.function raylib.green = std.function((), types.int, {
-    return(raylib.color(0, 228, 48, 255));
-});
-types.function raylib.blue = std.function((), types.int, {
-    return(raylib.color(0, 121, 241, 255));
-});
-types.function raylib.yellow = std.function((), types.int, {
-    return(raylib.color(253, 249, 0, 255));
-});
-types.function raylib.orange = std.function((), types.int, {
-    return(raylib.color(255, 161, 0, 255));
-});
-types.function raylib.purple = std.function((), types.int, {
-    return(raylib.color(200, 122, 255, 255));
-});
-types.function raylib.pink = std.function((), types.int, {
-    return(raylib.color(255, 109, 194, 255));
-});
-types.function raylib.skyblue = std.function((), types.int, {
-    return(raylib.color(102, 191, 255, 255));
-});
-types.function raylib.gray = std.function((), types.int, {
-    return(raylib.color(130, 130, 130, 255));
-});
-types.function raylib.darkgray = std.function((), types.int, {
-    return(raylib.color(80, 80, 80, 255));
-});
-types.function raylib.lightgray = std.function((), types.int, {
-    return(raylib.color(200, 200, 200, 255));
-});
-types.function raylib.brown = std.function((), types.int, {
-    return(raylib.color(127, 106, 79, 255));
-});
-types.function raylib.gold = std.function((), types.int, {
-    return(raylib.color(255, 203, 0, 255));
-});
+# packed as 0xRRGGBBAA (matches the C unpack in raylib_wrap.c)
+types.int raylib.white     = 4294967295;   # 255,255,255,255
+types.int raylib.black     = 255;          #   0,  0,  0,255
+types.int raylib.red       = 3840146687;   # 230, 41, 55,255
+types.int raylib.green     = 14991359;     #   0,228, 48,255
+types.int raylib.blue      = 7970815;      #   0,121,241,255
+types.int raylib.yellow    = 4261282047;   # 253,249,  0,255
+types.int raylib.orange    = 4290027775;   # 255,161,  0,255
+types.int raylib.purple    = 3362005247;   # 200,122,255,255
+types.int raylib.pink      = 4286964991;   # 255,109,194,255
+types.int raylib.skyblue   = 1728119039;   # 102,191,255,255
+types.int raylib.gray      = 2189591295;   # 130,130,130,255
+types.int raylib.darkgray  = 1347440895;   #  80, 80, 80,255
+types.int raylib.lightgray = 3368601855;   # 200,200,200,255
+types.int raylib.brown     = 2137817343;   # 127,106, 79,255
+types.int raylib.gold      = 4291625215;   # 255,203,  0,255
 
 # ---------- window ----------
 
