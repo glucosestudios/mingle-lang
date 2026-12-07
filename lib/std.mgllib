@@ -1,0 +1,10 @@
+# Provided by the compiler in Python for now:
+#   std.function, std.if, std.quit, std.entry, return
+use(":/types");
+
+types.function std.while = std.function((types.function((), types.bool) condition, types.function((), types.void) body), types.void, {
+    std.if(condition(), {
+        body();
+        std.while(condition, body);
+    }, {});
+});

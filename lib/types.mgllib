@@ -1,0 +1,60 @@
+# Provided by the compiler in Python for now:
+#   int, string, bool, void, function, tuple, array, cast, operators, true, false
+use(":/core/vm");
+use(":/std");
+
+types.function types.length = std.function((types.string s), types.int, {
+    return(core.vm.length(s));
+});
+
+types.function types.charAt = std.function((types.string s, types.int i), types.string, {
+    return(core.vm.charAt(s, i));
+});
+
+types.function types.slice = std.function((types.string s, types.int start, types.int end), types.string, {
+    return(std.if(start < end, {
+        return(types.charAt(s, start) + types.slice(s, start + 1, end));
+    }, { return(""); }));
+});
+
+types.function types.indexOfAny = std.function((types.string s, types.string chars, types.int from), types.int, {
+    return(std.if(from >= types.length(s), { return(-1); }, {
+        return(std.if(types.isOneOf(types.charAt(s, from), chars), { return(from); }, {
+            return(types.indexOfAny(s, chars, from + 1));
+        }));
+    }));
+});
+
+# expects c to be one character or ""
+types.function types.isOneOf = std.function((types.string c, types.string chars), types.bool, {
+    types.function search = std.function((types.int i), types.bool, {
+        return(std.if(i >= types.length(chars), { return(false); }, {
+            return(std.if(c == types.charAt(chars, i), { return(true); }, { return(search(i + 1)); }));
+        }));
+    });
+    return(search(0));
+});
+
+types.function types.isDigit = std.function((types.string c), types.bool, {
+    return(types.isOneOf(c, "0123456789"));
+});
+
+types.function types.trim = std.function((types.string s), types.string, {
+    types.function first = std.function((types.int i), types.int, {
+        return(std.if(types.charAt(s, i) == " ", { return(first(i + 1)); }, { return(i); }));
+    });
+    types.function last = std.function((types.int i), types.int, {
+        return(std.if(i > 0 && types.charAt(s, i - 1) == " ", { return(last(i - 1)); }, { return(i); }));
+    });
+    return(types.slice(s, first(0), last(types.length(s))));
+});
+
+types.function types.isInt = std.function((types.string s), types.bool, {
+    types.int start = std.if(types.charAt(s, 0) == "-", { return(1); }, { return(0); });
+    types.function digits = std.function((types.int i), types.bool, {
+        return(std.if(i >= types.length(s), { return(true); }, {
+            return(std.if(types.isDigit(types.charAt(s, i)), { return(digits(i + 1)); }, { return(false); }));
+        }));
+    });
+    return(start < types.length(s) && digits(start));
+});

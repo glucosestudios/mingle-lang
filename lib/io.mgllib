@@ -1,0 +1,16 @@
+use(":/core/vm");
+use(":/std");
+use(":/types");
+
+types.function io.print = std.function((types.string s), types.void, {
+    core.vm.write(s);
+});
+
+types.function io.printLn = std.function((types.string s), types.void, {
+    core.vm.write(s + "\n");
+});
+
+types.function io.readLn = std.function((), types.string, {
+    types.tuple(types.string, types.bool) r = core.vm.readLine();
+    return(std.if(r[1], { return(r[0]); }, { return("quit"); }));
+});
