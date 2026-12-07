@@ -1,2 +1,4 @@
 *.mgb
 mbvm/mbvm
+prompt.md
+compiler/__pycache__
