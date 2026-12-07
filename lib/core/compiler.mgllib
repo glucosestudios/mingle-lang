@@ -1,0 +1,16 @@
+# The floor of the language: the compiler knows these natively.
+#
+# core.compiler.type(name)            a primitive type
+# core.compiler.generic(name)         a type filled in at each use
+# core.compiler.typeOf(type)          parameter that takes a type itself; emits nothing
+# core.compiler.builtin(name)         something Mingle cannot express yet
+# core.compiler.intrinsic(in, out, b) arguments are pushed in order, then b's emits replace the call
+# core.compiler.macro(in, out, b)     arguments are unevaluated code, placed only by splice
+# core.compiler.operator(symbol, f)   add an overload for an operator
+# core.compiler.emit(op, operand)     output one instruction (operand optional)
+# core.compiler.splice(code)          compile an argument here: a literal block is inlined,
+#                                     a stored function is loaded and called
+# core.compiler.label(name)           mark a position; names are fresh in every expansion
+# core.compiler.jump(name)
+# core.compiler.jumpIfFalse(name)
+# core.compiler.exitBlock()           leave the caller's nearest block with the value on top

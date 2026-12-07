@@ -1,7 +1,62 @@
-# Provided by the compiler in Python for now:
-#   int, string, bool, void, function, tuple, array, cast, operators, true, false
+use(":/core/compiler");
 use(":/core/vm");
 use(":/std");
+
+core.compiler.type types.int = core.compiler.type("int");
+core.compiler.type types.string = core.compiler.type("string");
+core.compiler.type types.bool = core.compiler.type("bool");
+core.compiler.type types.void = core.compiler.type("void");
+core.compiler.type types.function = core.compiler.builtin("function");
+core.compiler.type types.tuple = core.compiler.builtin("tuple");
+core.compiler.type types.array = core.compiler.builtin("array");
+
+types.bool true = core.compiler.intrinsic((), types.bool, { core.compiler.emit("PUSH_BOOL", 1); });
+types.bool false = core.compiler.intrinsic((), types.bool, { core.compiler.emit("PUSH_BOOL", 0); });
+
+core.compiler.operator("+", core.compiler.intrinsic((types.int a, types.int b), types.int, { core.compiler.emit("ADD"); }));
+core.compiler.operator("-", core.compiler.intrinsic((types.int a, types.int b), types.int, { core.compiler.emit("SUB"); }));
+core.compiler.operator("*", core.compiler.intrinsic((types.int a, types.int b), types.int, { core.compiler.emit("MUL"); }));
+core.compiler.operator("/", core.compiler.intrinsic((types.int a, types.int b), types.int, { core.compiler.emit("DIV"); }));
+core.compiler.operator("+", core.compiler.intrinsic((types.string a, types.string b), types.string, { core.compiler.emit("CONCAT"); }));
+core.compiler.operator("==", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("EQ"); }));
+core.compiler.operator("!=", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("EQ"); core.compiler.emit("NOT"); }));
+core.compiler.operator("==", core.compiler.intrinsic((types.string a, types.string b), types.bool, { core.compiler.emit("EQ"); }));
+core.compiler.operator("!=", core.compiler.intrinsic((types.string a, types.string b), types.bool, { core.compiler.emit("EQ"); core.compiler.emit("NOT"); }));
+core.compiler.operator("==", core.compiler.intrinsic((types.bool a, types.bool b), types.bool, { core.compiler.emit("EQ"); }));
+core.compiler.operator("!=", core.compiler.intrinsic((types.bool a, types.bool b), types.bool, { core.compiler.emit("EQ"); core.compiler.emit("NOT"); }));
+core.compiler.operator("<", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("LT"); }));
+core.compiler.operator("<=", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("LE"); }));
+core.compiler.operator(">", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("LE"); core.compiler.emit("NOT"); }));
+core.compiler.operator(">=", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("LT"); core.compiler.emit("NOT"); }));
+
+core.compiler.operator("&&", core.compiler.macro((types.bool a, types.bool b), types.bool, {
+    core.compiler.splice(a);
+    core.compiler.jumpIfFalse("no");
+    core.compiler.splice(b);
+    core.compiler.jump("end");
+    core.compiler.label("no");
+    core.compiler.emit("PUSH_BOOL", 0);
+    core.compiler.label("end");
+}));
+
+core.compiler.operator("||", core.compiler.macro((types.bool a, types.bool b), types.bool, {
+    core.compiler.splice(a);
+    core.compiler.jumpIfFalse("no");
+    core.compiler.emit("PUSH_BOOL", 1);
+    core.compiler.jump("end");
+    core.compiler.label("no");
+    core.compiler.splice(b);
+    core.compiler.label("end");
+}));
+
+core.compiler.operator("-", std.function((types.int x), types.int, { return(0 - x); }));
+
+types.function types.cast = core.compiler.intrinsic((types.int x, core.compiler.typeOf(types.string) target), types.string, {
+    core.compiler.emit("INT_TO_STR");
+});
+types.function types.cast = core.compiler.intrinsic((types.string x, core.compiler.typeOf(types.int) target), types.int, {
+    core.compiler.emit("STR_TO_INT");
+});
 
 types.function types.length = std.function((types.string s), types.int, {
     return(core.vm.length(s));

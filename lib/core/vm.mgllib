@@ -1,5 +1,19 @@
-# Provided by the compiler in Python. Signatures:
-#   core.vm.write(types.string s) -> types.void
-#   core.vm.readLine() -> types.tuple(types.string, types.bool)   (line, false at end of input)
-#   core.vm.length(types.string s) -> types.int
-#   core.vm.charAt(types.string s, types.int i) -> types.string   ("" if out of range)
+use(":/core/compiler");
+use(":/types");
+
+types.function core.vm.write = core.compiler.intrinsic((types.string s), types.void, {
+    core.compiler.emit("WRITE");
+    core.compiler.emit("PUSH_VOID");
+});
+
+types.function core.vm.readLine = core.compiler.intrinsic((), types.tuple(types.string, types.bool), {
+    core.compiler.emit("READ_LINE");
+});
+
+types.function core.vm.length = core.compiler.intrinsic((types.string s), types.int, {
+    core.compiler.emit("STR_LEN");
+});
+
+types.function core.vm.charAt = core.compiler.intrinsic((types.string s, types.int i), types.string, {
+    core.compiler.emit("CHAR_AT");
+});

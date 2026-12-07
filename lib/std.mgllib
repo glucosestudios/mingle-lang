@@ -1,6 +1,28 @@
-# Provided by the compiler in Python for now:
-#   std.function, std.if, std.quit, std.entry, return
+use(":/core/compiler");
 use(":/types");
+
+types.function std.function = core.compiler.builtin("function");
+types.function std.entry = core.compiler.builtin("entry");
+
+types.function return = core.compiler.macro((core.compiler.generic("T") value), types.void, {
+    core.compiler.splice(value);
+    core.compiler.exitBlock();
+});
+
+types.function std.quit = core.compiler.macro((), types.void, {
+    core.compiler.emit("PUSH_VOID");
+    core.compiler.exitBlock();
+});
+
+types.function std.if = core.compiler.macro((types.bool condition, types.function((), core.compiler.generic("T")) then, types.function((), core.compiler.generic("T")) otherwise), core.compiler.generic("T"), {
+    core.compiler.splice(condition);
+    core.compiler.jumpIfFalse("no");
+    core.compiler.splice(then);
+    core.compiler.jump("end");
+    core.compiler.label("no");
+    core.compiler.splice(otherwise);
+    core.compiler.label("end");
+});
 
 types.function std.while = std.function((types.function((), types.bool) condition, types.function((), types.void) body), types.void, {
     std.if(condition(), {
