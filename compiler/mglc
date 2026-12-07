@@ -19,8 +19,6 @@ def main():
         default=Path(__file__).resolve().parent.parent / "compiler" / "lib"
     )
     cli.add_argument("-d", "--disassemble", action="store_true")
-    cli.add_argument("-n", "--native", action="store_true",
-                 help="build a native executable through LLVM (default)")
     cli.add_argument("-b", "--bytecode", action="store_true",
                     help="build MbVM bytecode instead of a native executable")
     cli.add_argument("-O", "--opt", type=int, default=3, choices=range(4), help="LLVM optimisation level")
