@@ -1,6 +1,0 @@
-use(":/std");
-use(":/io");
-use(":/types");
-
-types.function main = std.function((), types.void, { io.printLn("before"); io.printLn(types.cast(1 / (2 - 2), types.string)); });
-types.function std.entry = main;

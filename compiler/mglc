@@ -17,7 +17,9 @@ def main():
     cli.add_argument("--lib", type=Path, default=Path(__file__).parent / "lib")
     cli.add_argument("-d", "--disassemble", action="store_true")
     cli.add_argument("-n", "--native", action="store_true",
-                     help="build a native executable through LLVM instead of MbVM bytecode")
+                 help="build a native executable through LLVM (default)")
+    cli.add_argument("-b", "--bytecode", action="store_true",
+                    help="build MbVM bytecode instead of a native executable")
     cli.add_argument("-O", "--opt", type=int, default=3, choices=range(4), help="LLVM optimisation level")
     cli.add_argument("--emit-llvm", type=Path, metavar="FILE", help="with --native: also write the optimised IR")
     options = cli.parse_args()
@@ -32,7 +34,9 @@ def main():
         sys.exit(str(error))
     except RecursionError:
         sys.exit("error: the source is nested too deeply")
-    if options.native:
+    if options.native and options.bytecode:
+        cli.error("--native and --bytecode cannot be used together")
+    if not options.bytecode:
         import native
         output = options.output or options.source.with_suffix("")
         try:

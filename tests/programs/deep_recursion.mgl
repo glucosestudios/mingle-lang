@@ -1,9 +1,0 @@
-use(":/std");
-use(":/io");
-use(":/types");
-
-types.function sum = std.function((types.int n), types.int, {
-    return(std.if(n == 0, { return(0); }, { return(n + sum(n - 1)); }));
-});
-types.function main = std.function((), types.void, { io.printLn(types.cast(sum(90000), types.string)); });
-types.function std.entry = main;
