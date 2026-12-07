@@ -60,11 +60,6 @@ declare i64  @mg_rnd_int(i64, i64) nounwind
 declare i64  @mg_time_now() nounwind
 declare i64  @mg_time_millis() nounwind
 declare void @mg_time_sleep(i64) nounwind
-declare void @mg_rnd_seed(i64) nounwind
-declare i64  @mg_rnd_int(i64, i64) nounwind
-declare i64  @mg_time_now() nounwind
-declare i64  @mg_time_millis() nounwind
-declare void @mg_time_sleep(i64) nounwind
 """
 
 
@@ -474,7 +469,6 @@ class Emitter:
                 push(d, r)
             elif op == "TIME_SLEEP":
                 emit(f"  call void @mg_time_sleep(i64 {pop(d - 1)})")
-                raise CompileError(f"native: unsupported instruction {op}")
         emit("}")
         return f"; {function.name}\n" + "\n".join(L)
 
