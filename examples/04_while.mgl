@@ -1,0 +1,15 @@
+use ":/std";
+use ":/io";
+use ":/types";
+
+# Assumes the condition is a block, so it can be re-evaluated
+types.function<types.void> main = std.function({
+    types.int i = 0;
+    std.while({ return i < 3; }, {
+        io.printLn("loop");
+        i = i + 1;
+    });
+});
+
+types.function<types.void> std.entry = main;
+# std.while is not designed yet; do not compile this one first

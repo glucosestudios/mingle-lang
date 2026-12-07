@@ -1,0 +1,9 @@
+use ":/std";
+use ":/io";
+use ":/types";
+
+types.function<types.void> main = std.function({
+    io.printLn("Hello, World!");
+});
+
+types.function<types.void> std.entry = main;

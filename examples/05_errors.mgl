@@ -1,0 +1,11 @@
+use ":/std";
+use ":/io";
+use ":/types";
+
+# The compiler should REJECT both statements in main
+types.function<types.void> main = std.function({
+    std.if(true, { return 1; }, {});          # value ignored
+    types.int x = std.if(true, { return 1; }, {});  # false branch has no value
+});
+
+types.function<types.void> std.entry = main;
