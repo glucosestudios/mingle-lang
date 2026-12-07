@@ -32,7 +32,7 @@ def main():
         sys.exit(str(error))
     except RecursionError:
         sys.exit("error: the source is nested too deeply")
-    if True:
+    if options.native:
         import native
         output = options.output or options.source.with_suffix("")
         try:
