@@ -10,24 +10,24 @@ types.function main = std.function((), types.void, {
         raylib.clearBackground(raylib.color(20, 20, 30, 255));
 
         # Title
-        raylib.drawText("Mingle colors", 20, 20, 30, raylib.white);
+        raylib.drawText("Mingle colors", 20, 20, 30, raylib.white());
 
         # Simple color swatches
-        raylib.drawRectangle(40,  80, 80, 80, raylib.red);
-        raylib.drawRectangle(140, 80, 80, 80, raylib.green);
-        raylib.drawRectangle(240, 80, 80, 80, raylib.blue);
-        raylib.drawRectangle(340, 80, 80, 80, raylib.yellow);
-        raylib.drawRectangle(440, 80, 80, 80, raylib.orange);
-        raylib.drawRectangle(540, 80, 80, 80, raylib.purple);
+        raylib.drawRectangle(40,  80, 80, 80, raylib.red());
+        raylib.drawRectangle(140, 80, 80, 80, raylib.green());
+        raylib.drawRectangle(240, 80, 80, 80, raylib.blue());
+        raylib.drawRectangle(340, 80, 80, 80, raylib.yellow());
+        raylib.drawRectangle(440, 80, 80, 80, raylib.orange());
+        raylib.drawRectangle(540, 80, 80, 80, raylib.purple());
 
-        raylib.drawText("red",    55, 170, 18, raylib.white);
-        raylib.drawText("green", 145, 170, 18, raylib.white);
-        raylib.drawText("blue",  255, 170, 18, raylib.white);
-        raylib.drawText("yellow",435, 170, 18, raylib.black);
-        raylib.drawText("orange",535, 170, 18, raylib.black);
-        raylib.drawText("purple",635, 170, 18, raylib.white);
+        raylib.drawText("red",    55, 170, 18, raylib.white());
+        raylib.drawText("green", 145, 170, 18, raylib.white());
+        raylib.drawText("blue",  255, 170, 18, raylib.white());
+        raylib.drawText("yellow",435, 170, 18, raylib.black());
+        raylib.drawText("orange",535, 170, 18, raylib.black());
+        raylib.drawText("purple",635, 170, 18, raylib.white());
 
-        raylib.drawText("700x400 window — close to exit", 20, 360, 20, raylib.skyblue);
+        raylib.drawText("700x400 window — close to exit", 20, 360, 20, raylib.skyblue());
 
         raylib.endDrawing();
     });

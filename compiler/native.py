@@ -83,6 +83,21 @@ def effect(op, arg, stack, functions):
     elif op == "MAKE_TUPLE":
         del s[len(s) - arg:]
         s.append(None)
+    elif op in ("RL_CLOSE", "RL_BEGIN", "RL_END"):
+        pass                                    # 0 → void
+    elif op in ("RL_SET_FPS", "RL_CLEAR"):
+        s.pop()                                 # 1 → void
+    elif op in ("RL_KEY_PRESSED", "RL_KEY_DOWN"):
+        s.pop()
+        s.append(None)                          # 1 → bool
+    elif op == "RL_SHOULD_CLOSE":
+        s.append(None)                          # 0 → bool
+    elif op == "RL_INIT":
+        del s[-3:]                              # 3 → void
+    elif op in ("RL_RECT", "RL_TEXT", "RL_LINE"):
+        del s[-5:]                              # 5 → void
+    elif op == "RL_CIRCLE":
+        del s[-4:]                              # 4 → void
     elif op not in ("NEW_CELL", "JUMP", "RET", "TAILCALL"):
         raise CompileError(f"native: unsupported instruction {op}")
     return s
@@ -385,6 +400,42 @@ class Emitter:
                 else:
                     emit(f"  {r} = call i64 {target}({joined})")
                     push(d - 1 - arg, r)
+            elif op == "RL_INIT":
+                # stack: width, height, title
+                emit(f"  call void @mg_rl_init_window(i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+            elif op == "RL_CLOSE":
+                emit("  call void @mg_rl_close_window()")
+            elif op == "RL_SHOULD_CLOSE":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_rl_window_should_close()")
+                push(d, r)
+            elif op == "RL_SET_FPS":
+                emit(f"  call void @mg_rl_set_target_fps(i64 {pop(d - 1)})")
+            elif op == "RL_BEGIN":
+                emit("  call void @mg_rl_begin_drawing()")
+            elif op == "RL_END":
+                emit("  call void @mg_rl_end_drawing()")
+            elif op == "RL_CLEAR":
+                emit(f"  call void @mg_rl_clear_background(i64 {pop(d - 1)})")
+            elif op == "RL_RECT":
+                # stack: x, y, w, h, color
+                emit(f"  call void @mg_rl_draw_rectangle(i64 {pop(d - 5)}, i64 {pop(d - 4)}, i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+            elif op == "RL_TEXT":
+                # stack: text, x, y, fontSize, color
+                emit(f"  call void @mg_rl_draw_text(i64 {pop(d - 5)}, i64 {pop(d - 4)}, i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+            elif op == "RL_LINE":
+                emit(f"  call void @mg_rl_draw_line(i64 {pop(d - 5)}, i64 {pop(d - 4)}, i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+            elif op == "RL_CIRCLE":
+                # stack: cx, cy, radius, color
+                emit(f"  call void @mg_rl_draw_circle(i64 {pop(d - 4)}, i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+            elif op == "RL_KEY_PRESSED":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_rl_is_key_pressed(i64 {pop(d - 1)})")
+                push(d - 1, r)
+            elif op == "RL_KEY_DOWN":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_rl_is_key_down(i64 {pop(d - 1)})")
+                push(d - 1, r)
             else:
                 raise CompileError(f"native: unsupported instruction {op}")
         emit("}")
@@ -425,8 +476,7 @@ def link(ir, output, opt=3, keep_ir=None):
             str(object_file),
             str(RUNTIME / "mgrt.c"),
             str(RUNTIME / "raylib_wrap.c"),
-            "-lraylib", "-lm", "-ldl", "-lpthread", "lGL", "lX11",
-            # Linux: usually also needs -lGL -lX11 etc. — adjust for your platform
+            "-lraylib", "-lm", "-ldl", "-lpthread", "-lGL", "-lX11",
         ]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
