@@ -2,32 +2,57 @@ use(":/core/compiler");
 use(":/std");
 use(":/types");
 
-# ---------- colors (packed 0xRRGGBBAA) ----------
+# ---------- colors ----------
 
 types.function raylib.color = std.function((types.int r, types.int g, types.int b, types.int a), types.int, {
     return(r * 16777216 + g * 65536 + b * 256 + a);
 });
 
-types.int raylib.white    = raylib.color(255, 255, 255, 255);
-types.int raylib.black    = raylib.color(  0,   0,   0, 255);
-types.int raylib.red      = raylib.color(230,  41,  55, 255);
-types.int raylib.green    = raylib.color(  0, 228,  48, 255);
-types.int raylib.blue     = raylib.color(  0, 121, 241, 255);
-types.int raylib.yellow   = raylib.color(253, 249,   0, 255);
-types.int raylib.orange   = raylib.color(255, 161,   0, 255);
-types.int raylib.purple   = raylib.color(200, 122, 255, 255);
-types.int raylib.pink     = raylib.color(255, 109, 194, 255);
-types.int raylib.skyblue  = raylib.color(102, 191, 255, 255);
-types.int raylib.gray     = raylib.color(130, 130, 130, 255);
-types.int raylib.darkgray = raylib.color( 80,  80,  80, 255);
-types.int raylib.lightgray= raylib.color(200, 200, 200, 255);
-types.int raylib.brown    = raylib.color(127, 106,  79, 255);
-types.int raylib.gold     = raylib.color(255, 203,   0, 255);
-types.int raylib.maroon   = raylib.color(190,  33,  55, 255);
-types.int raylib.lime     = raylib.color(  0, 158,  47, 255);
-types.int raylib.darkblue = raylib.color(  0,  82, 172, 255);
-types.int raylib.violet   = raylib.color(135,  60, 190, 255);
-types.int raylib.beige    = raylib.color(211, 176, 131, 255);
+types.function raylib.white = std.function((), types.int, {
+    return(raylib.color(255, 255, 255, 255));
+});
+types.function raylib.black = std.function((), types.int, {
+    return(raylib.color(0, 0, 0, 255));
+});
+types.function raylib.red = std.function((), types.int, {
+    return(raylib.color(230, 41, 55, 255));
+});
+types.function raylib.green = std.function((), types.int, {
+    return(raylib.color(0, 228, 48, 255));
+});
+types.function raylib.blue = std.function((), types.int, {
+    return(raylib.color(0, 121, 241, 255));
+});
+types.function raylib.yellow = std.function((), types.int, {
+    return(raylib.color(253, 249, 0, 255));
+});
+types.function raylib.orange = std.function((), types.int, {
+    return(raylib.color(255, 161, 0, 255));
+});
+types.function raylib.purple = std.function((), types.int, {
+    return(raylib.color(200, 122, 255, 255));
+});
+types.function raylib.pink = std.function((), types.int, {
+    return(raylib.color(255, 109, 194, 255));
+});
+types.function raylib.skyblue = std.function((), types.int, {
+    return(raylib.color(102, 191, 255, 255));
+});
+types.function raylib.gray = std.function((), types.int, {
+    return(raylib.color(130, 130, 130, 255));
+});
+types.function raylib.darkgray = std.function((), types.int, {
+    return(raylib.color(80, 80, 80, 255));
+});
+types.function raylib.lightgray = std.function((), types.int, {
+    return(raylib.color(200, 200, 200, 255));
+});
+types.function raylib.brown = std.function((), types.int, {
+    return(raylib.color(127, 106, 79, 255));
+});
+types.function raylib.gold = std.function((), types.int, {
+    return(raylib.color(255, 203, 0, 255));
+});
 
 # ---------- window ----------
 
