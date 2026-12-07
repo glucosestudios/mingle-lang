@@ -2,8 +2,8 @@ use(":/std");
 use(":/io");
 use(":/types");
 
-types.function<types.void> main = std.function({
+types.function main = std.function((), types.void, {
     io.printLn("Hello, World!");
 });
 
-types.function<types.void> std.entry = main;
+types.function std.entry = main;

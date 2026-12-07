@@ -2,13 +2,13 @@ use(":/std");
 use(":/io");
 use(":/types");
 
-types.function<types.int> add = std.function((types.int a, types.int b), {
+types.function add = std.function((types.int a, types.int b), types.int, {
     return(a + b);
 });
 
-types.function<types.void> main = std.function({
+types.function main = std.function((), types.void, {
     types.int sum = add(2, 3);
     std.if(sum == 5, { io.printLn("ok"); }, { io.printLn("broken"); });
 });
 
-types.function<types.void> std.entry = main;
+types.function std.entry = main;

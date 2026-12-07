@@ -2,7 +2,7 @@ use(":/std");
 use(":/io");
 use(":/types");
 
-types.function<types.void> main = std.function({
+types.function main = std.function((), types.void, {
     types.bool ready = true;
     types.int code = std.if(ready, { return(1); }, { return(0); });
     std.if(code == 1, {
@@ -13,4 +13,4 @@ types.function<types.void> main = std.function({
     io.printLn("still in main");  # runs
 });
 
-types.function<types.void> std.entry = main;
+types.function std.entry = main;

@@ -4,8 +4,7 @@ use(":/types");
 
 # Whole numbers, one operator: 1+1, 1 + 1, -4 * 2
 
-types.function<types.string, (types.int, types.string, types.int)> apply =
-    std.function((types.int a, types.string op, types.int b), {
+types.function apply = std.function((types.int a, types.string op, types.int b), types.string, {
         return(std.if(op == "/" && b == 0, { return("error: divide by zero"); }, {
             types.int result = std.if(op == "+", { return(a + b); }, {
                 return(std.if(op == "-", { return(a - b); }, {
@@ -16,8 +15,7 @@ types.function<types.string, (types.int, types.string, types.int)> apply =
         }));
     });
 
-types.function<types.string, (types.string)> evaluate =
-    std.function((types.string line), {
+types.function evaluate = std.function((types.string line), types.string, {
         # search from index 1 so a leading minus belongs to the number
         types.int pos = types.indexOfAny(line, "+-*/", 1);
 
@@ -33,7 +31,7 @@ types.function<types.string, (types.string)> evaluate =
     });
 
 # calls itself instead of looping, so it needs tail calls
-types.function<types.void> repl = std.function({
+types.function repl = std.function((), types.void, {
     io.print("> ");
     # readLn returns "quit" at end of input
     types.string line = types.trim(io.readLn());
@@ -44,9 +42,9 @@ types.function<types.void> repl = std.function({
     });
 });
 
-types.function<types.void> main = std.function({
+types.function main = std.function((), types.void, {
     io.printLn("Mingle calculator (type quit to leave)");
     repl();
 });
 
-types.function<types.void> std.entry = main;
+types.function std.entry = main;

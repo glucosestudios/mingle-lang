@@ -3,7 +3,7 @@ use(":/io");
 use(":/types");
 
 # Assumes the condition is a block, so it can be re-evaluated
-types.function<types.void> main = std.function({
+types.function main = std.function((), types.void, {
     types.int i = 0;
     std.while({ return(i < 3); }, {
         io.printLn("loop");
@@ -11,5 +11,5 @@ types.function<types.void> main = std.function({
     });
 });
 
-types.function<types.void> std.entry = main;
+types.function std.entry = main;
 # std.while is not designed yet; do not compile this one first
