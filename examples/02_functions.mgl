@@ -1,9 +1,9 @@
-use ":/std";
-use ":/io";
-use ":/types";
+use(":/std");
+use(":/io");
+use(":/types");
 
 types.function<types.int> add = std.function((types.int a, types.int b), {
-    return a + b;
+    return(a + b);
 });
 
 types.function<types.void> main = std.function({

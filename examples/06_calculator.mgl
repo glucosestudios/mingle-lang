@@ -1,0 +1,52 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+# Whole numbers, one operator: 1+1, 1 + 1, -4 * 2
+
+types.function<types.string, (types.int, types.string, types.int)> apply =
+    std.function((types.int a, types.string op, types.int b), {
+        return(std.if(op == "/" && b == 0, { return("error: divide by zero"); }, {
+            types.int result = std.if(op == "+", { return(a + b); }, {
+                return(std.if(op == "-", { return(a - b); }, {
+                    return(std.if(op == "*", { return(a * b); }, { return(a / b); }));
+                }));
+            });
+            return(types.cast(result, types.string));
+        }));
+    });
+
+types.function<types.string, (types.string)> evaluate =
+    std.function((types.string line), {
+        # search from index 1 so a leading minus belongs to the number
+        types.int pos = types.indexOfAny(line, "+-*/", 1);
+
+        return(std.if(pos == -1, { return("error: expected something like 1 + 1"); }, {
+            types.string left = types.trim(types.slice(line, 0, pos));
+            types.string op = types.slice(line, pos, pos + 1);
+            types.string right = types.trim(types.slice(line, pos + 1, types.length(line)));
+
+            return(std.if(types.isInt(left) && types.isInt(right), {
+                return(apply(types.cast(left, types.int), op, types.cast(right, types.int)));
+            }, { return("error: not a whole number"); }));
+        }));
+    });
+
+# calls itself instead of looping, so it needs tail calls
+types.function<types.void> repl = std.function({
+    io.print("> ");
+    # readLn returns "quit" at end of input
+    types.string line = types.trim(io.readLn());
+
+    std.if(line == "quit", {}, {
+        io.printLn(evaluate(line));
+        repl();
+    });
+});
+
+types.function<types.void> main = std.function({
+    io.printLn("Mingle calculator (type quit to leave)");
+    repl();
+});
+
+types.function<types.void> std.entry = main;

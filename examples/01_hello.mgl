@@ -1,6 +1,6 @@
-use ":/std";
-use ":/io";
-use ":/types";
+use(":/std");
+use(":/io");
+use(":/types");
 
 types.function<types.void> main = std.function({
     io.printLn("Hello, World!");

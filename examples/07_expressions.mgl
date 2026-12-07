@@ -1,0 +1,85 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+# Handles precedence, brackets and unary minus: -2 * (3 + 4) - 10 / 5
+# Every parse result is (value, next position, ok)
+
+types.function skip = std.function((types.string s, types.int i), types.int, {
+    return(std.if(types.charAt(s, i) == " ", { return(skip(s, i + 1)); }, { return(i); }));
+});
+
+types.function number = std.function((types.string s, types.int i, types.int acc), types.tuple(types.int, types.int, types.bool), {
+    types.string c = types.charAt(s, i);
+    return(std.if(types.isDigit(c), {
+        return(number(s, i + 1, acc * 10 + types.cast(c, types.int)));
+    }, { return(types.tuple(acc, i, true)); }));
+});
+
+types.function factor = std.function((types.string s, types.int pos), types.tuple(types.int, types.int, types.bool), {
+    types.int i = skip(s, pos);
+    types.string c = types.charAt(s, i);
+
+    return(std.if(c == "(", {
+        types.tuple(types.int, types.int, types.bool) inner = sum(s, i + 1);
+        types.int j = skip(s, inner[1]);
+        return(types.tuple(inner[0], j + 1, inner[2] && types.charAt(s, j) == ")"));
+    }, {
+        return(std.if(c == "-", {
+            types.tuple(types.int, types.int, types.bool) f = factor(s, i + 1);
+            return(types.tuple(0 - f[0], f[1], f[2]));
+        }, {
+            return(std.if(types.isDigit(c), { return(number(s, i, 0)); }, { return(types.tuple(0, i, false)); }));
+        }));
+    }));
+});
+
+types.function apply = std.function((types.int a, types.string op, types.int b), types.tuple(types.int, types.bool), {
+    return(std.if(op == "/" && b == 0, { return(types.tuple(0, false)); }, {
+        types.int r = std.if(op == "+", { return(a + b); }, {
+            return(std.if(op == "-", { return(a - b); }, {
+                return(std.if(op == "*", { return(a * b); }, { return(a / b); }));
+            }));
+        });
+        return(types.tuple(r, true));
+    }));
+});
+
+# Folds "left op operand op operand ..." from left to right
+types.function rest = std.function((
+    types.string s,
+    types.tuple(types.int, types.int, types.bool) left,
+    types.string ops,
+    types.function((types.string, types.int), types.tuple(types.int, types.int, types.bool)) operand
+), types.tuple(types.int, types.int, types.bool), {
+    types.int i = skip(s, left[1]);
+    types.string op = types.charAt(s, i);
+
+    return(std.if(left[2] && types.isOneOf(op, ops), {
+        types.tuple(types.int, types.int, types.bool) right = operand(s, i + 1);
+        types.tuple(types.int, types.bool) r = apply(left[0], op, right[0]);
+        return(rest(s, types.tuple(r[0], right[1], right[2] && r[1]), ops, operand));
+    }, { return(left); }));
+});
+
+types.function product = std.function((types.string s, types.int pos), types.tuple(types.int, types.int, types.bool), {
+    return(rest(s, factor(s, pos), "*/", factor));
+});
+
+types.function sum = std.function((types.string s, types.int pos), types.tuple(types.int, types.int, types.bool), {
+    return(rest(s, product(s, pos), "+-", product));
+});
+
+types.function repl = std.function((), types.void, {
+    io.print("> ");
+    types.string line = types.trim(io.readLn());
+
+    std.if(line == "quit", {}, {
+        types.tuple(types.int, types.int, types.bool) r = sum(line, 0);
+        types.bool ok = r[2] && skip(line, r[1]) == types.length(line);
+        std.if(ok, { io.printLn(types.cast(r[0], types.string)); }, { io.printLn("error"); });
+        repl();
+    });
+});
+
+types.function std.entry = repl;
