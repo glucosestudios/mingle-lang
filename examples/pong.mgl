@@ -1,0 +1,146 @@
+use(":/std");
+use(":/raylib");
+use(":/types");
+use(":/math");
+
+types.function main = std.function((), types.void, {
+    types.int screenW   = 800;
+    types.int screenH   = 600;
+    types.int paddleW   = 12;
+    types.int paddleH   = 100;
+    types.int ballSize  = 14;
+    types.int paddleSpd = 7;
+    types.int aiSpd     = 5;          # slightly slower than human for fairness
+    types.int winScore  = 11;
+
+    # keycodes
+    types.int keyW = 87;
+    types.int keyS = 83;
+
+    raylib.initWindow(screenW, screenH, "Mingle Pong — vs AI");
+    raylib.setTargetFPS(60);
+
+    types.int leftY    = (screenH - paddleH) / 2;
+    types.int rightY   = (screenH - paddleH) / 2;
+    types.int ballX    = screenW / 2 - ballSize / 2;
+    types.int ballY    = screenH / 2 - ballSize / 2;
+    types.int ballVX   = 5;
+    types.int ballVY   = 3;
+    types.int scoreL   = 0;
+    types.int scoreR   = 0;
+    types.int serveDir = 1;
+
+    std.while({ return(raylib.windowShouldClose() == false); }, {
+        # ----- human input (left paddle) -----
+        std.if(raylib.isKeyDown(keyW), {
+            leftY = leftY - paddleSpd;
+        }, {});
+        std.if(raylib.isKeyDown(keyS), {
+            leftY = leftY + paddleSpd;
+        }, {});
+        leftY = math.clamp(leftY, 0, screenH - paddleH);
+
+        # ----- AI (right paddle) -----
+        # target = centre of the ball
+        types.int target = ballY + ballSize / 2 - paddleH / 2;
+
+        # only chase hard when the ball is moving toward the AI
+        types.int effectiveSpd = std.if(ballVX > 0, { return(aiSpd); }, { return(aiSpd / 2); });
+
+        # dead-zone so the paddle doesn't jitter
+        types.int diff = target - rightY;
+        std.if(math.abs(diff) > 8, {
+            std.if(diff > 0, {
+                rightY = rightY + effectiveSpd;
+            }, {
+                rightY = rightY - effectiveSpd;
+            });
+        }, {});
+        rightY = math.clamp(rightY, 0, screenH - paddleH);
+
+        # ----- ball movement -----
+        ballX = ballX + ballVX;
+        ballY = ballY + ballVY;
+
+        # top / bottom walls
+        std.if((ballY <= 0) || (ballY + ballSize >= screenH), {
+            ballVY = 0 - ballVY;
+            ballY  = math.clamp(ballY, 0, screenH - ballSize);
+        }, {});
+
+        # left paddle (human)
+        std.if((ballVX < 0) &&
+               (ballX <= paddleW) &&
+               (ballX + ballSize >= 0) &&
+               (ballY + ballSize > leftY) &&
+               (ballY < leftY + paddleH), {
+            ballVX = 0 - ballVX;
+            types.int hit = (ballY + ballSize / 2) - (leftY + paddleH / 2);
+            ballVY = ballVY + hit / 12;
+            ballX  = paddleW;
+        }, {});
+
+        # right paddle (AI)
+        std.if((ballVX > 0) &&
+               (ballX + ballSize >= screenW - paddleW) &&
+               (ballX <= screenW) &&
+               (ballY + ballSize > rightY) &&
+               (ballY < rightY + paddleH), {
+            ballVX = 0 - ballVX;
+            types.int hit = (ballY + ballSize / 2) - (rightY + paddleH / 2);
+            ballVY = ballVY + hit / 12;
+            ballX  = screenW - paddleW - ballSize;
+        }, {});
+
+        # scoring
+        std.if(ballX + ballSize < 0, {
+            scoreR = scoreR + 1;
+            serveDir = 1;
+            ballX  = screenW / 2 - ballSize / 2;
+            ballY  = screenH / 2 - ballSize / 2;
+            ballVX = 5 * serveDir;
+            ballVY = 3;
+        }, {});
+        std.if(ballX > screenW, {
+            scoreL = scoreL + 1;
+            serveDir = 0 - 1;
+            ballX  = screenW / 2 - ballSize / 2;
+            ballY  = screenH / 2 - ballSize / 2;
+            ballVX = 5 * serveDir;
+            ballVY = 3;
+        }, {});
+
+        # ----- draw -----
+        raylib.beginDrawing();
+        raylib.clearBackground(raylib.color(12, 12, 18, 255));
+
+        # centre line
+        types.int cy = 0;
+        std.while({ return(cy < screenH); }, {
+            raylib.drawRectangle(screenW / 2 - 2, cy, 4, 16, raylib.darkgray());
+            cy = cy + 28;
+        });
+
+        raylib.drawRectangle(0, leftY, paddleW, paddleH, raylib.white());
+        raylib.drawRectangle(screenW - paddleW, rightY, paddleW, paddleH, raylib.skyblue());
+        raylib.drawRectangle(ballX, ballY, ballSize, ballSize, raylib.yellow());
+
+        raylib.drawText(types.cast(scoreL, types.string), screenW / 2 - 80, 30, 48, raylib.white());
+        raylib.drawText(types.cast(scoreR, types.string), screenW / 2 + 40, 30, 48, raylib.white());
+
+        raylib.drawText("YOU (W/S)          AI", 20, screenH - 30, 18, raylib.gray());
+
+        std.if(scoreL >= winScore, {
+            raylib.drawText("YOU WIN!", screenW / 2 - 100, screenH / 2 - 20, 40, raylib.green());
+        }, {});
+        std.if(scoreR >= winScore, {
+            raylib.drawText("AI WINS!", screenW / 2 - 100, screenH / 2 - 20, 40, raylib.red());
+        }, {});
+
+        raylib.endDrawing();
+    });
+
+    raylib.closeWindow();
+});
+
+types.function std.entry = main;

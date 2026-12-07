@@ -1,0 +1,13 @@
+use(":/random");
+use(":/time");
+use(":/std");
+use(":/io");
+
+types.function main = std.function((), types.void, {
+    random.seed(time.now());
+    types.int n = random.int(1, 100);
+    io.printLn("Random: " + types.cast(n, types.string));
+    time.sleep(500);
+});
+
+types.function std.entry = main;

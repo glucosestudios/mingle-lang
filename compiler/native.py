@@ -51,6 +51,20 @@ declare void @mg_rl_end_drawing() nounwind
 declare void @mg_rl_clear_background(i64) nounwind
 declare void @mg_rl_draw_rectangle(i64, i64, i64, i64, i64) nounwind
 declare void @mg_rl_draw_text(i64, i64, i64, i64, i64) nounwind
+declare void @mg_rl_draw_line(i64, i64, i64, i64, i64) nounwind
+declare void @mg_rl_draw_circle(i64, i64, i64, i64) nounwind
+declare i64 @mg_rl_is_key_pressed(i64) nounwind
+declare i64 @mg_rl_is_key_down(i64) nounwind
+declare void @mg_rnd_seed(i64) nounwind
+declare i64  @mg_rnd_int(i64, i64) nounwind
+declare i64  @mg_time_now() nounwind
+declare i64  @mg_time_millis() nounwind
+declare void @mg_time_sleep(i64) nounwind
+declare void @mg_rnd_seed(i64) nounwind
+declare i64  @mg_rnd_int(i64, i64) nounwind
+declare i64  @mg_time_now() nounwind
+declare i64  @mg_time_millis() nounwind
+declare void @mg_time_sleep(i64) nounwind
 """
 
 
@@ -85,7 +99,7 @@ def effect(op, arg, stack, functions):
         s.append(None)
     elif op in ("RL_CLOSE", "RL_BEGIN", "RL_END"):
         pass                                    # 0 → void
-    elif op in ("RL_SET_FPS", "RL_CLEAR"):
+    elif op in ("RL_SET_FPS", "RL_CLEAR", "RND_SEED", "TIME_SLEEP"):
         s.pop()                                 # 1 → void
     elif op in ("RL_KEY_PRESSED", "RL_KEY_DOWN"):
         s.pop()
@@ -98,6 +112,14 @@ def effect(op, arg, stack, functions):
         del s[-5:]                              # 5 → void
     elif op == "RL_CIRCLE":
         del s[-4:]                              # 4 → void
+
+    # new time / random
+    elif op in ("TIME_NOW", "TIME_MILLIS"):
+        s.append(None)                          # 0 → int
+    elif op == "RND_INT":
+        del s[-2:]
+        s.append(None)                          # 2 → int
+
     elif op not in ("NEW_CELL", "JUMP", "RET", "TAILCALL"):
         raise CompileError(f"native: unsupported instruction {op}")
     return s
@@ -436,7 +458,22 @@ class Emitter:
                 r = tmp()
                 emit(f"  {r} = call i64 @mg_rl_is_key_down(i64 {pop(d - 1)})")
                 push(d - 1, r)
-            else:
+            elif op == "RND_SEED":
+                emit(f"  call void @mg_rnd_seed(i64 {pop(d - 1)})")
+            elif op == "RND_INT":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_rnd_int(i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+                push(d - 2, r)
+            elif op == "TIME_NOW":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_time_now()")
+                push(d, r)
+            elif op == "TIME_MILLIS":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_time_millis()")
+                push(d, r)
+            elif op == "TIME_SLEEP":
+                emit(f"  call void @mg_time_sleep(i64 {pop(d - 1)})")
                 raise CompileError(f"native: unsupported instruction {op}")
         emit("}")
         return f"; {function.name}\n" + "\n".join(L)

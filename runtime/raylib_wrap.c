@@ -36,3 +36,18 @@ void mg_rl_draw_rectangle(word x, word y, word w, word h, word color) {
 void mg_rl_draw_text(word text, word x, word y, word size, word color) {
     DrawText(cstr(text), (int)x, (int)y, (int)size, unpack(color));
 }
+void mg_rl_draw_line(word x1, word y1, word x2, word y2, word color) {
+    DrawLine((int)x1, (int)y1, (int)x2, (int)y2, unpack(color));
+}
+
+void mg_rl_draw_circle(word cx, word cy, word radius, word color) {
+    DrawCircle((int)cx, (int)cy, (float)radius, unpack(color));
+}
+
+word mg_rl_is_key_pressed(word key) {
+    return IsKeyPressed((int)key) ? 1 : 0;
+}
+
+word mg_rl_is_key_down(word key) {
+    return IsKeyDown((int)key) ? 1 : 0;
+}

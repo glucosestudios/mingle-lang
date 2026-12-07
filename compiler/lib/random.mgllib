@@ -1,0 +1,17 @@
+use(":/core/compiler");
+use(":/std");
+use(":/types");
+
+types.function random.seed = core.compiler.intrinsic((types.int s), types.void, {
+    core.compiler.emit("RND_SEED");
+    core.compiler.emit("PUSH_VOID");
+});
+
+# inclusive range [lo, hi]
+types.function random.int = core.compiler.intrinsic((types.int lo, types.int hi), types.int, {
+    core.compiler.emit("RND_INT");
+});
+
+types.function random.bool = std.function((), types.bool, {
+    return(random.int(0, 1) == 1);
+});

@@ -1,0 +1,18 @@
+use(":/core/compiler");
+use(":/types");
+
+# Unix seconds
+types.function time.now = core.compiler.intrinsic((), types.int, {
+    core.compiler.emit("TIME_NOW");
+});
+
+# milliseconds since some epoch (monotonic-ish)
+types.function time.millis = core.compiler.intrinsic((), types.int, {
+    core.compiler.emit("TIME_MILLIS");
+});
+
+# sleep for the given number of milliseconds
+types.function time.sleep = core.compiler.intrinsic((types.int ms), types.void, {
+    core.compiler.emit("TIME_SLEEP");
+    core.compiler.emit("PUSH_VOID");
+});
