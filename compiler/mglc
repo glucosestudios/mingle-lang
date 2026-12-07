@@ -4,7 +4,6 @@ import argparse
 import sys
 from pathlib import Path
 
-from bytecode import disassemble, encode
 from compiler import Compiler
 from loader import Program
 from parser import CompileError
