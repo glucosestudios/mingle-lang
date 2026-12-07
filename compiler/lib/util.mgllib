@@ -1,0 +1,15 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function util.assert = std.function((types.bool cond, types.string msg), types.void, {
+    return(std.if(cond, { return(); }, {
+        io.printLn("assert failed: " + msg);
+        # no proper abort yet, so just return after printing
+        return();
+    }));
+});
+
+types.function util.assertEq = std.function((types.int a, types.int b, types.string msg), types.void, {
+    return(util.assert(a == b, msg + " (got " + types.cast(a, types.string) + ", expected " + types.cast(b, types.string) + ")"));
+});

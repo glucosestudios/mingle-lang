@@ -1,0 +1,44 @@
+use(":/std");
+use(":/types");
+
+types.function types.string.startsWith = std.function((types.string s, types.string prefix), types.bool, {
+    types.int plen = types.length(prefix);
+    return(plen <= types.length(s) && types.slice(s, 0, plen) == prefix);
+});
+
+types.function types.string.endsWith = std.function((types.string s, types.string suffix), types.bool, {
+    types.int slen = types.length(suffix);
+    types.int len = types.length(s);
+    return(slen <= len && types.slice(s, len - slen, len) == suffix);
+});
+
+types.function types.string.contains = std.function((types.string s, types.string needle), types.bool, {
+    return(types.indexOfAny(s, needle, 0) != -1);
+});
+
+# repeat s n times (n >= 0)
+types.function types.string.repeat = std.function((types.string s, types.int n), types.string, {
+    return(std.if(n <= 0, { return(""); }, {
+        return(s + types.string.repeat(s, n - 1));
+    }));
+});
+
+types.function types.string.padLeft = std.function((types.string s, types.int width, types.string pad), types.string, {
+    types.int need = width - types.length(s);
+    return(std.if(need <= 0, { return(s); }, { return(types.string.repeat(pad, need) + s); }));
+});
+
+types.function types.string.padRight = std.function((types.string s, types.int width, types.string pad), types.string, {
+    types.int need = width - types.length(s);
+    return(std.if(need <= 0, { return(s); }, { return(s + types.string.repeat(pad, need)); }));
+});
+
+# replace first occurrence (returns original if not found)
+types.function types.string.replaceFirst = std.function((types.string s, types.string old, types.string new), types.string, {
+    types.int pos = types.indexOfAny(s, old, 0);
+    return(std.if(pos == -1, { return(s); }, {
+        types.string left = types.slice(s, 0, pos);
+        types.string right = types.slice(s, pos + types.length(old), types.length(s));
+        return(left + new + right);
+    }));
+});

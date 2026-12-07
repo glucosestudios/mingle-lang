@@ -1,0 +1,39 @@
+use(":/std");
+use(":/types");
+
+types.function math.abs = std.function((types.int x), types.int, {
+    return(std.if(x < 0, { return(0 - x); }, { return(x); }));
+});
+
+types.function math.min = std.function((types.int a, types.int b), types.int, {
+    return(std.if(a < b, { return(a); }, { return(b); }));
+});
+
+types.function math.max = std.function((types.int a, types.int b), types.int, {
+    return(std.if(a > b, { return(a); }, { return(b); }));
+});
+
+types.function math.clamp = std.function((types.int x, types.int lo, types.int hi), types.int, {
+    return(math.min(math.max(x, lo), hi));
+});
+
+# integer power (b must be >= 0)
+types.function math.pow = std.function((types.int base, types.int exp), types.int, {
+    return(std.if(exp == 0, { return(1); }, {
+        return(std.if(exp == 1, { return(base); }, {
+            return(base * math.pow(base, exp - 1));
+        }));
+    }));
+});
+
+types.function math.gcd = std.function((types.int a, types.int b), types.int, {
+    types.int aa = math.abs(a);
+    types.int bb = math.abs(b);
+    return(std.if(bb == 0, { return(aa); }, { return(math.gcd(bb, aa - (aa / bb) * bb)); }));
+});
+
+types.function math.sign = std.function((types.int x), types.int, {
+    return(std.if(x < 0, { return(-1); }, {
+        return(std.if(x > 0, { return(1); }, { return(0); }));
+    }));
+});

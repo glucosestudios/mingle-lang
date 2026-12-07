@@ -64,19 +64,32 @@ class Compiler:
     # ---------- top level ----------
     def compile(self):
         entry = self.program.globals.get("std.entry")
-        user_entry = [d for d in entry or [] if d.items[1].kind == "name"]
-        if not user_entry:
+        if not entry:
             raise CompileError("no entry point: add 'types.function std.entry = main;'")
+
+        # Compile every other top-level function first
         for name in self.program.user:
             if name != "std.entry":
                 node = self.program.globals[name][0]
                 if callee(node.items[1]) != "std.function":
                     fail(node, "top-level values must be std.function(...)")
                 self.global_function(name)
-        target = user_entry[-1].items[1]
-        index, type_ = self.global_function(target.value, target)
-        if type_[1]:
-            fail(target, "the entry function cannot take inputs")
+
+        # Handle std.entry — either a name or a direct std.function(...)
+        decl = entry[-1]
+        rhs = decl.items[1]
+
+        if rhs.kind == "name":
+            index, type_ = self.global_function(rhs.value, rhs)
+        elif callee(rhs) == "std.function":
+            params, output, body = self.function_parts(rhs)
+            index, type_ = self.new_function("<entry>", params, output, body, [], True)
+        else:
+            fail(rhs, "std.entry must be a function name or a std.function(...) expression")
+
+        if type_[1]:  # has parameters
+            fail(rhs, "the entry function cannot take inputs")
+
         while self.queue:
             self.queue.pop(0)()
         if self.errors:

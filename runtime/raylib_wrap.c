@@ -1,0 +1,38 @@
+#include <raylib.h>
+#include <stdint.h>
+#include <string.h>
+
+typedef int64_t word;
+
+/* Mingle strings are { length, data[] } with a trailing NUL */
+typedef struct { word length; char data[]; } MgString;
+
+static const char *cstr(word s) {
+    if (!s) return "";
+    return ((MgString *)s)->data;
+}
+
+static Color unpack(word c) {
+    return (Color){
+        (unsigned char)((c >> 24) & 0xff),
+        (unsigned char)((c >> 16) & 0xff),
+        (unsigned char)((c >>  8) & 0xff),
+        (unsigned char)( c        & 0xff)
+    };
+}
+
+void mg_rl_init_window(word w, word h, word title) {
+    InitWindow((int)w, (int)h, cstr(title));
+}
+void mg_rl_close_window(void) { CloseWindow(); }
+word mg_rl_window_should_close(void) { return WindowShouldClose() ? 1 : 0; }
+void mg_rl_set_target_fps(word fps) { SetTargetFPS((int)fps); }
+void mg_rl_begin_drawing(void) { BeginDrawing(); }
+void mg_rl_end_drawing(void) { EndDrawing(); }
+void mg_rl_clear_background(word color) { ClearBackground(unpack(color)); }
+void mg_rl_draw_rectangle(word x, word y, word w, word h, word color) {
+    DrawRectangle((int)x, (int)y, (int)w, (int)h, unpack(color));
+}
+void mg_rl_draw_text(word text, word x, word y, word size, word color) {
+    DrawText(cstr(text), (int)x, (int)y, (int)size, unpack(color));
+}

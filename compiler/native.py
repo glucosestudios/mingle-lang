@@ -42,6 +42,15 @@ declare void @mg_trap_div_overflow() noreturn cold nounwind
 declare void @mg_stack_overflow() noreturn cold nounwind
 declare ptr @llvm.frameaddress.p0(i32) nounwind
 @mg_stack_limit = external global i64
+declare void @mg_rl_init_window(i64, i64, i64) nounwind
+declare void @mg_rl_close_window() nounwind
+declare i64 @mg_rl_window_should_close() nounwind
+declare void @mg_rl_set_target_fps(i64) nounwind
+declare void @mg_rl_begin_drawing() nounwind
+declare void @mg_rl_end_drawing() nounwind
+declare void @mg_rl_clear_background(i64) nounwind
+declare void @mg_rl_draw_rectangle(i64, i64, i64, i64, i64) nounwind
+declare void @mg_rl_draw_text(i64, i64, i64, i64, i64) nounwind
 """
 
 
@@ -411,7 +420,14 @@ def link(ir, output, opt=3, keep_ir=None):
     with tempfile.TemporaryDirectory() as work:
         object_file = Path(work) / "program.o"
         object_file.write_bytes(obj)
-        command = ["cc", "-O2", "-o", str(output), str(object_file), str(RUNTIME / "mgrt.c")]
+        command = [
+            "cc", "-O2", "-o", str(output),
+            str(object_file),
+            str(RUNTIME / "mgrt.c"),
+            str(RUNTIME / "raylib_wrap.c"),
+            "-lraylib", "-lm", "-ldl", "-lpthread", "lGL", "lX11",
+            # Linux: usually also needs -lGL -lX11 etc. — adjust for your platform
+        ]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
             sys.exit(f"error: linking failed\n{result.stderr}")
