@@ -14,7 +14,11 @@ def main():
     cli = argparse.ArgumentParser(description="Compile Mingle to MbVM bytecode")
     cli.add_argument("source", type=Path)
     cli.add_argument("-o", "--output", type=Path)
-    cli.add_argument("--lib", type=Path, default=Path(__file__).parent / "lib")
+    cli.add_argument(
+        "--lib",
+        type=Path,
+        default=Path(__file__).resolve().parent.parent / "compiler" / "lib"
+    )
     cli.add_argument("-d", "--disassemble", action="store_true")
     cli.add_argument("-n", "--native", action="store_true",
                  help="build a native executable through LLVM (default)")

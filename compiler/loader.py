@@ -5,12 +5,14 @@ from parser import CompileError, Parser
 
 
 class Program:
-    def __init__(self, lib_dir):
-        self.lib = Path(lib_dir)
+    def __init__(self, lib_dir=None):
+        base_dir = Path(__file__).resolve().parent
+        self.lib = (base_dir / (lib_dir or "lib")).resolve()
+
         self.loaded = set()
-        self.globals = {}      # name -> list of declarations (overloads)
-        self.operators = {}    # symbol -> list of intrinsic/macro/function nodes
-        self.user = []         # names declared by the .mgl file
+        self.globals = {}
+        self.operators = {}
+        self.user = []
 
     def load(self, path):
         path = Path(path).resolve()
