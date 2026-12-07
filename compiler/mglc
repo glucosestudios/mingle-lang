@@ -35,8 +35,6 @@ def main():
         sys.exit(str(error))
     except RecursionError:
         sys.exit("error: the source is nested too deeply")
-    if options.native and options.bytecode:
-        cli.error("--native and --bytecode cannot be used together")
     if not options.bytecode:
         import native
         output = options.output or options.source.with_suffix("")
