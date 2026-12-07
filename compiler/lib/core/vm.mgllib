@@ -17,3 +17,7 @@ types.function core.vm.length = core.compiler.intrinsic((types.string s), types.
 types.function core.vm.charAt = core.compiler.intrinsic((types.string s, types.int i), types.string, {
     core.compiler.emit("CHAR_AT");
 });
+
+types.function core.vm.slice = core.compiler.intrinsic((types.string s, types.int start, types.int end), types.string, {
+    core.compiler.emit("STR_SLICE");
+});

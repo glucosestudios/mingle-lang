@@ -5,8 +5,8 @@ OPCODES = {
     "PUSH_CONST": 0x01, "PUSH_BOOL": 0x02, "PUSH_VOID": 0x03, "PUSH_FUNC": 0x04,
     "LOAD": 0x05, "STORE": 0x06, "NEW_CELL": 0x07, "CELL_GET": 0x08, "POP": 0x09,
     "CELL_SET": 0x0A, "CLOSURE": 0x0B, "ADD": 0x10, "SUB": 0x11, "MUL": 0x12,
-    "DIV": 0x13, "EQ": 0x18, "LT": 0x19, "LE": 0x1A, "NOT": 0x1B, "CONCAT": 0x20,
-    "STR_LEN": 0x21, "CHAR_AT": 0x22, "INT_TO_STR": 0x23, "STR_TO_INT": 0x24,
+    "DIV": 0x13, "EQ": 0x18, "LT": 0x19, "LE": 0x1A, "NOT": 0x1B, "STR_EQ": 0x1C, "CONCAT": 0x20,
+    "STR_LEN": 0x21, "CHAR_AT": 0x22, "INT_TO_STR": 0x23, "STR_TO_INT": 0x24, "STR_SLICE": 0x25,
     "JUMP": 0x30, "JUMP_IF_FALSE": 0x31, "CALL": 0x40, "RET": 0x41, "TAILCALL": 0x42,
     "WRITE": 0x50, "READ_LINE": 0x51, "MAKE_TUPLE": 0x60, "GET": 0x61,
 }
@@ -14,7 +14,7 @@ NAMES = {code: name for name, code in OPCODES.items()}
 
 
 def encode(entry, constants, functions):
-    out = [b"MGLB", struct.pack("<III", 1, entry, len(constants))]
+    out = [b"MGLB", struct.pack("<III", 2, entry, len(constants))]
     for value in constants:
         if isinstance(value, str):
             data = value.encode()

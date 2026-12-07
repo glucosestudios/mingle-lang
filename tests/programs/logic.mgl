@@ -1,0 +1,14 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function t = std.function((types.string name, types.bool v), types.bool, { io.print(name); return(v); });
+types.function main = std.function((), types.void, {
+    types.bool a = t("A", false) && t("B", true);
+    types.bool b = t("C", true) || t("D", true);
+    types.bool c = t("E", false) || t("F", true) && t("G", true);
+    io.printLn("");
+    io.printLn(std.if(a == false && b && c, { return("ok"); }, { return("bad"); }));
+    io.printLn(std.if("a" == "a" && "a" != "b" && 3 != 4 && true != false, { return("eq-ok"); }, { return("eq-bad"); }));
+});
+types.function std.entry = main;

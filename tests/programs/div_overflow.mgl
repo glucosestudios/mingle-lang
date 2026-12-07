@@ -1,0 +1,6 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function main = std.function((), types.void, { io.printLn(types.cast((-9223372036854775807 - 1) / -1, types.string)); });
+types.function std.entry = main;

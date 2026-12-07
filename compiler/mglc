@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mingle compiler: python3 mglc.py program.mgl [-o out.mgb] [--lib DIR] [-d]"""
+"""Mingle compiler: mglc program.mgl [-o out] [--native] [--lib DIR] [-d]"""
 import argparse
 import sys
 from pathlib import Path
@@ -16,6 +16,10 @@ def main():
     cli.add_argument("-o", "--output", type=Path)
     cli.add_argument("--lib", type=Path, default=Path(__file__).parent / "lib")
     cli.add_argument("-d", "--disassemble", action="store_true")
+    cli.add_argument("-n", "--native", action="store_true",
+                     help="build a native executable through LLVM instead of MbVM bytecode")
+    cli.add_argument("-O", "--opt", type=int, default=3, choices=range(4), help="LLVM optimisation level")
+    cli.add_argument("--emit-llvm", type=Path, metavar="FILE", help="with --native: also write the optimised IR")
     options = cli.parse_args()
     if options.source.suffix != ".mgl":
         sys.exit("error: the source must be a .mgl file")
@@ -28,6 +32,17 @@ def main():
         sys.exit(str(error))
     except RecursionError:
         sys.exit("error: the source is nested too deeply")
+    if True:
+        import native
+        output = options.output or options.source.with_suffix("")
+        try:
+            ir = native.generate_ir(entry, compiler.constants, compiler.functions)
+            native.link(ir, output, options.opt, options.emit_llvm)
+        except CompileError as error:
+            sys.exit(str(error))
+        if options.disassemble:
+            print(disassemble(compiler.constants, compiler.functions))
+        return
     output = options.output or options.source.with_suffix(".mgb")
     output.write_bytes(encode(entry, compiler.constants, compiler.functions))
     if options.disassemble:

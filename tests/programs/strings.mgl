@@ -1,0 +1,13 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function main = std.function((), types.void, {
+    types.string s = "  hello, world  ";
+    io.printLn("[" + types.trim(s) + "]");
+    io.printLn(types.slice("abcdef", 1, 4) + "|" + types.slice("abc", -3, 99) + "|" + types.slice("abc", 2, 1) + "|");
+    io.printLn(types.cast(types.indexOfAny("a+b-c", "+-", 0), types.string) + " " + types.cast(types.indexOfAny("abc", "+-", 0), types.string));
+    io.printLn(types.cast(types.length("héllo"), types.string));
+    io.printLn(types.charAt("abc", 1) + types.charAt("abc", 7) + "|" + types.charAt("abc", -1) + "|");
+});
+types.function std.entry = main;

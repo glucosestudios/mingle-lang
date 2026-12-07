@@ -20,8 +20,8 @@ core.compiler.operator("/", core.compiler.intrinsic((types.int a, types.int b), 
 core.compiler.operator("+", core.compiler.intrinsic((types.string a, types.string b), types.string, { core.compiler.emit("CONCAT"); }));
 core.compiler.operator("==", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("EQ"); }));
 core.compiler.operator("!=", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("EQ"); core.compiler.emit("NOT"); }));
-core.compiler.operator("==", core.compiler.intrinsic((types.string a, types.string b), types.bool, { core.compiler.emit("EQ"); }));
-core.compiler.operator("!=", core.compiler.intrinsic((types.string a, types.string b), types.bool, { core.compiler.emit("EQ"); core.compiler.emit("NOT"); }));
+core.compiler.operator("==", core.compiler.intrinsic((types.string a, types.string b), types.bool, { core.compiler.emit("STR_EQ"); }));
+core.compiler.operator("!=", core.compiler.intrinsic((types.string a, types.string b), types.bool, { core.compiler.emit("STR_EQ"); core.compiler.emit("NOT"); }));
 core.compiler.operator("==", core.compiler.intrinsic((types.bool a, types.bool b), types.bool, { core.compiler.emit("EQ"); }));
 core.compiler.operator("!=", core.compiler.intrinsic((types.bool a, types.bool b), types.bool, { core.compiler.emit("EQ"); core.compiler.emit("NOT"); }));
 core.compiler.operator("<", core.compiler.intrinsic((types.int a, types.int b), types.bool, { core.compiler.emit("LT"); }));
@@ -67,9 +67,7 @@ types.function types.charAt = std.function((types.string s, types.int i), types.
 });
 
 types.function types.slice = std.function((types.string s, types.int start, types.int end), types.string, {
-    return(std.if(start < end, {
-        return(types.charAt(s, start) + types.slice(s, start + 1, end));
-    }, { return(""); }));
+    return(core.vm.slice(s, start, end));
 });
 
 types.function types.indexOfAny = std.function((types.string s, types.string chars, types.int from), types.int, {
@@ -80,36 +78,42 @@ types.function types.indexOfAny = std.function((types.string s, types.string cha
     }));
 });
 
+# The helpers below are plain top-level functions: a local function that calls
+# itself needs a heap cell and a closure on every call.
+types.function core.types.oneOfFrom = std.function((types.string c, types.string chars, types.int i), types.bool, {
+    return(std.if(i >= types.length(chars), { return(false); }, {
+        return(std.if(c == types.charAt(chars, i), { return(true); }, { return(core.types.oneOfFrom(c, chars, i + 1)); }));
+    }));
+});
+
 # expects c to be one character or ""
 types.function types.isOneOf = std.function((types.string c, types.string chars), types.bool, {
-    types.function search = std.function((types.int i), types.bool, {
-        return(std.if(i >= types.length(chars), { return(false); }, {
-            return(std.if(c == types.charAt(chars, i), { return(true); }, { return(search(i + 1)); }));
-        }));
-    });
-    return(search(0));
+    return(core.types.oneOfFrom(c, chars, 0));
 });
 
 types.function types.isDigit = std.function((types.string c), types.bool, {
     return(types.isOneOf(c, "0123456789"));
 });
 
+types.function core.types.skipFront = std.function((types.string s, types.int i), types.int, {
+    return(std.if(types.charAt(s, i) == " ", { return(core.types.skipFront(s, i + 1)); }, { return(i); }));
+});
+
+types.function core.types.skipBack = std.function((types.string s, types.int i), types.int, {
+    return(std.if(i > 0 && types.charAt(s, i - 1) == " ", { return(core.types.skipBack(s, i - 1)); }, { return(i); }));
+});
+
 types.function types.trim = std.function((types.string s), types.string, {
-    types.function first = std.function((types.int i), types.int, {
-        return(std.if(types.charAt(s, i) == " ", { return(first(i + 1)); }, { return(i); }));
-    });
-    types.function last = std.function((types.int i), types.int, {
-        return(std.if(i > 0 && types.charAt(s, i - 1) == " ", { return(last(i - 1)); }, { return(i); }));
-    });
-    return(types.slice(s, first(0), last(types.length(s))));
+    return(types.slice(s, core.types.skipFront(s, 0), core.types.skipBack(s, types.length(s))));
+});
+
+types.function core.types.allDigits = std.function((types.string s, types.int i), types.bool, {
+    return(std.if(i >= types.length(s), { return(true); }, {
+        return(std.if(types.isDigit(types.charAt(s, i)), { return(core.types.allDigits(s, i + 1)); }, { return(false); }));
+    }));
 });
 
 types.function types.isInt = std.function((types.string s), types.bool, {
     types.int start = std.if(types.charAt(s, 0) == "-", { return(1); }, { return(0); });
-    types.function digits = std.function((types.int i), types.bool, {
-        return(std.if(i >= types.length(s), { return(true); }, {
-            return(std.if(types.isDigit(types.charAt(s, i)), { return(digits(i + 1)); }, { return(false); }));
-        }));
-    });
-    return(start < types.length(s) && digits(start));
+    return(start < types.length(s) && core.types.allDigits(s, start));
 });

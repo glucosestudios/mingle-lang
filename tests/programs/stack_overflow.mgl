@@ -1,0 +1,10 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+# not reducible to a loop: the string must be built after the recursive call returns
+types.function down = std.function((types.int n), types.string, {
+    return(down(n + 1) + types.cast(n, types.string));
+});
+types.function main = std.function((), types.void, { io.printLn("start"); io.printLn(down(0)); });
+types.function std.entry = main;

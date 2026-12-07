@@ -1,0 +1,20 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function mk = std.function((types.int n), types.function((types.int), types.int), {
+    types.function loop = std.function((types.int i), types.int, {
+        return(std.if(i >= n, { return(i); }, { return(loop(i + 1)); }));
+    });
+    return(loop);
+});
+types.function main = std.function((), types.void, {
+    types.int total = 0;
+    types.int k = 0;
+    std.while({ return(k < 200000); }, {
+        total = total + mk(k - (k / 10) * 10)(0);
+        k = k + 1;
+    });
+    io.printLn(types.cast(total, types.string));
+});
+types.function std.entry = main;

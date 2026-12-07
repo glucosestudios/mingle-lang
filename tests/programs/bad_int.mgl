@@ -1,0 +1,6 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function main = std.function((), types.void, { io.printLn("x"); io.printLn(types.cast(types.cast("12a", types.int), types.string)); });
+types.function std.entry = main;

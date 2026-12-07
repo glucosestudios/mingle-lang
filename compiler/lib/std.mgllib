@@ -24,9 +24,15 @@ types.function std.if = core.compiler.macro((types.bool condition, types.functio
     core.compiler.label("end");
 });
 
-types.function std.while = std.function((types.function((), types.bool) condition, types.function((), types.void) body), types.void, {
-    std.if(condition(), {
-        body();
-        std.while(condition, body);
-    }, {});
+# An inline loop: the condition and body blocks are spliced into the caller,
+# so a loop costs two jumps instead of a closure call and a frame per round.
+types.function std.while = core.compiler.macro((types.function((), types.bool) condition, types.function((), types.void) body), types.void, {
+    core.compiler.label("top");
+    core.compiler.splice(condition);
+    core.compiler.jumpIfFalse("end");
+    core.compiler.splice(body);
+    core.compiler.emit("POP");
+    core.compiler.jump("top");
+    core.compiler.label("end");
+    core.compiler.emit("PUSH_VOID");
 });

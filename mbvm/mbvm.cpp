@@ -1,4 +1,4 @@
-// mbvm: the Mingle bytecode Virtual Machine (format version 1)
+// mbvm: the Mingle bytecode Virtual Machine (format version 2)
 #include <charconv>
 #include <cstdint>
 #include <fstream>
@@ -52,7 +52,7 @@ static Program load(const char* path) {
     if (!file) trap(std::string("cannot open ") + path);
     Reader in(std::string(std::istreambuf_iterator<char>(file), {}));
     if (in.bytes(4) != "MGLB") trap("not a Mingle bytecode file");
-    if (in.u32() != 1) trap("unsupported bytecode version");
+    if (in.u32() != 2) trap("unsupported bytecode version");
 
     Program p;
     p.entry = in.u32();
@@ -184,6 +184,11 @@ static void run(const Program& p) {
             break;
         }
         case 0x1B: push(!take<bool>(f)); break;
+        case 0x1C: {
+            auto b = take<std::string>(f), a = take<std::string>(f);
+            push(a == b);
+            break;
+        }
         case 0x20: {
             auto b = take<std::string>(f), a = take<std::string>(f);
             if (a.size() + b.size() > (1u << 26)) trap("string too long");
@@ -196,6 +201,13 @@ static void run(const Program& p) {
             auto s = take<std::string>(f);
             bool inside = i >= 0 && static_cast<uint64_t>(i) < s.size();
             push(inside ? std::string(1, s[i]) : std::string());
+            break;
+        }
+        case 0x25: {
+            int64_t end = take<int64_t>(f), start = take<int64_t>(f);
+            auto s = take<std::string>(f);
+            int64_t lo = start < 0 ? 0 : start, hi = end > int64_t(s.size()) ? int64_t(s.size()) : end;
+            push(lo < hi ? s.substr(size_t(lo), size_t(hi - lo)) : std::string());
             break;
         }
         case 0x23: push(std::to_string(take<int64_t>(f))); break;

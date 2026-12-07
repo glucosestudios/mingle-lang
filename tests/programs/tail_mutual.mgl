@@ -1,0 +1,14 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function even = std.function((types.int n), types.bool, {
+    return(std.if(n == 0, { return(true); }, { return(odd(n - 1)); }));
+});
+types.function odd = std.function((types.int n), types.bool, {
+    return(std.if(n == 0, { return(false); }, { return(even(n - 1)); }));
+});
+types.function main = std.function((), types.void, {
+    io.printLn(std.if(even(5000000), { return("even"); }, { return("odd"); }));
+});
+types.function std.entry = main;
