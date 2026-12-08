@@ -1,0 +1,22 @@
+use(":/std");
+use(":/io");
+use(":/types");
+use(":/thread");
+
+types.function worker = std.function((), types.int, {
+    types.int i = 0;
+    std.while({ return(i < 1000); }, {
+        i = i + 1;
+    });
+    return(i);
+});
+
+types.function main = std.function((), types.void, {
+    io.printLn("Spawning worker...");
+    types.threadHandle handle = thread.spawn(worker);
+    types.int result = thread.join(handle);
+    io.printLn("Worker returned: ");
+    io.printLn(types.cast(result, types.string));
+});
+
+types.function std.entry = main;

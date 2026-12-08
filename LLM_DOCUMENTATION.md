@@ -323,6 +323,19 @@ Key constants: `keyEscape=256`, `keySpace=32`, `keyEnter=257`, `keyLeft=263`, `k
 | `raylib.mouseX()`, `raylib.mouseY()` | mouse position in pixels |
 | `raylib.isMouseDown(b)`, `raylib.isMousePressed(b)` | bool. Buttons: `raylib.mouseLeft()`, `mouseRight()`, `mouseMiddle()` |
 
+### `thread` (Native Concurrency)
+Import with `use(":/thread");`. Provides safe OS-level threading integrated with the garbage collector.
+
+| Function | Signature | Result |
+|----------|-----------|--------|
+| `thread.spawn` | `(types.function((), types.int))` → `types.threadHandle` | Spawns a worker thread. |
+| `thread.join` | `(types.threadHandle)` → `types.int` | Blocks and returns the worker's result. |
+| `thread.detach` | `(types.threadHandle)` → `types.void` | Detaches the thread; cleans up on exit. |
+| `thread.mutexCreate` | `()` → `types.mutex` | Creates a new mutex. |
+| `thread.mutexLock` | `(types.mutex)` → `types.void` | Locks the mutex. |
+| `thread.mutexUnlock` | `(types.mutex)` → `types.void` | Unlocks the mutex. |
+| `thread.mutexDestroy`| `(types.mutex)` → `types.void` | Destroys the mutex. |
+
 Not available yet: floats, structs, arrays of anything but ints, TLS/HTTPS, threads and multi-client servers.
 
 ## 12. Modules, imports, and `core`

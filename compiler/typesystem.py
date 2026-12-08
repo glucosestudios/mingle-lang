@@ -1,12 +1,9 @@
 """Type values: 'int' 'string' 'bool' 'void' 'never', or a tuple tagged tuple/fn/gen."""
-from parser import CompileError
-
+from diagnostics import DiagnosticError, Span
 
 def show(t):
     if isinstance(t, str):
         return t
-    if t[0] == "struct":
-        return f"struct({', '.join(f'{n}={show(t_)}' for n, t_ in t[1])})"
     if t[0] == "tuple":
         return f"tuple({', '.join(map(show, t[1]))})"
     if t[0] == "fn":
@@ -16,9 +13,7 @@ def show(t):
         return f"array({show(t[1])})"
     return t[1]
 
-
 def unify(want, got, generics):
-    """Return the concrete type if 'got' fits 'want', else None."""
     if want is None or got == "never":
         return got if want is None else want
     if isinstance(want, tuple) and want[0] == "gen":
@@ -42,44 +37,48 @@ def unify(want, got, generics):
     result = unify(want[2], got[2], generics)
     return None if result is None else ("fn", tuple(parts), result)
 
+def fail_type(node, message, code, collector, **kwargs):
+    span = Span(file=node.file, start_line=node.start_line, start_col=node.start_col, 
+                end_line=node.end_line, end_col=node.end_col)
+    collector.error(code, span=span, message=message, **kwargs)
+    raise DiagnosticError(collector.diagnostics)
 
-def parse_type(node):
+def parse_type(node, collector=None):
     if node.kind == "name":
-        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.float"):
-            return node.value[6:]
+        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.array", 
+                          "types.threadHandle", "types.mutex"):  # Add these
+            return node.value[6:]  # Strip "types." prefix
     elif node.kind == "call" and node.items[0].kind == "name":
         name, args = node.items[0].value, node.items[1:]
-        if name == "types.struct":
-            fields = []
-            for arg in args:
-                if arg.kind == "assign":
-                    fields.append((arg.value, parse_type(arg.items[0])))
-                else:
-                    raise CompileError(f"{node.file}:{node.line}: struct fields must be name=type")
-            return ("struct", tuple(fields))
         if name == "types.tuple":
-            return ("tuple", tuple(parse_type(a) for a in args))
+            return ("tuple", tuple(parse_type(a, collector) for a in args))
         if name == "types.function" and len(args) == 2:
             inputs = args[0].items if args[0].kind == "group" else (args[0],)
-            params = tuple(parse_type(i.items[0] if i.kind == "param" else i) for i in inputs)
-            return ("fn", params, parse_type(args[1]))
+            params = tuple(parse_type(i.items[0] if i.kind == "param" else i, collector) for i in inputs)
+            return ("fn", params, parse_type(args[1], collector))
         if name == "types.array" and len(args) == 1:
-            return ("array", parse_type(args[0]))
+            return ("array", parse_type(args[0], collector))
         if name == "core.compiler.generic":
             return ("gen", args[0].value)
-    raise CompileError(f"{node.file}:{node.line}: not a supported type "
-                       "(function parameters need types.function((inputs), output))")
+    
+    if collector:
+        fail_type(node, "Not a supported type (function parameters need types.function((inputs), output))", "E0023", collector)
+    else:
+        raise Exception(f"{node.file}:{getattr(node, 'start_line', 0)}: not a supported type")
+    return "void"
 
-
-def signature(inputs, output):
+def signature(inputs, output, collector=None):
     items = inputs.items if inputs.kind == "group" else (inputs,)
     params = []
     for item in items:
         if item.kind != "param":
-            raise CompileError(f"{item.file}:{item.line}: parameters are written 'type name'")
+            if collector:
+                fail_type(item, "Parameters are written 'type name'", "E0022", collector)
+            else:
+                raise Exception(f"{item.file}:{getattr(item, 'start_line', 0)}: parameters are written 'type name'")
         kind = item.items[0]
         if kind.kind == "call" and kind.items[0].value == "core.compiler.typeOf":
-            params.append((item.value, ("typeof", parse_type(kind.items[1]))))
+            params.append((item.value, ("typeof", parse_type(kind.items[1], collector))))
         else:
-            params.append((item.value, parse_type(kind)))
-    return params, parse_type(output)
+            params.append((item.value, parse_type(kind, collector)))
+    return params, parse_type(output, collector)

@@ -43,6 +43,7 @@ STRING_CALLS = {                      # two operands, one result
     "FS_APPEND": "mg_fs_append",
     "MATH_POW": "mg_math_pow",
     "ARR_TRY_GET": "mg_arr_try_get",
+    "MUTEX_CREATE": "mg_mutex_create",
 }
 UNARY_CALLS = {                       # one operand, one result
     "STR_TRY_TO_INT": "mg_str_try_to_int",
@@ -76,6 +77,12 @@ UNARY_CALLS = {                       # one operand, one result
     "OS_ENV": "mg_os_env",
     "RL_MOUSE_DOWN": "mg_rl_mouse_down",
     "RL_MOUSE_PRESSED": "mg_rl_mouse_pressed",
+    "THREAD_SPAWN": "mg_thread_spawn",
+    "THREAD_JOIN": "mg_thread_join",
+    "THREAD_DETACH": "mg_thread_detach",
+    "MUTEX_LOCK": "mg_mutex_lock",
+    "MUTEX_UNLOCK": "mg_mutex_unlock",
+    "MUTEX_DESTROY": "mg_mutex_destroy",
 }
 JUMPS = ("JUMP", "JUMP_IF_FALSE")
 ENDS = ("JUMP", "JUMP_IF_FALSE", "RET", "TAILCALL")
@@ -231,6 +238,10 @@ def effect(op, arg, stack, functions):
         s.append(None)
     elif op == "RND_INT":
         del s[-2:]
+        s.append(None)
+    elif op in UNARY_CALLS:
+        s[-1] = None
+    elif op in NULLARY_CALLS:
         s.append(None)
     elif op not in ("NEW_CELL", "JUMP", "RET", "TAILCALL"):
         raise CompileError(f"native: unsupported instruction {op}")

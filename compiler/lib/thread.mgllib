@@ -1,0 +1,36 @@
+use(":/core/compiler");
+use(":/types");
+
+# Declare opaque types
+core.compiler.type("types.threadHandle");
+core.compiler.type("types.mutex");
+
+# Thread operations
+types.function thread.spawn = core.compiler.intrinsic((types.function((), types.int)), types.threadHandle, {
+    core.compiler.emit("THREAD_SPAWN");
+});
+
+types.function thread.join = core.compiler.intrinsic((types.threadHandle), types.int, {
+    core.compiler.emit("THREAD_JOIN");
+});
+
+types.function thread.detach = core.compiler.intrinsic((types.threadHandle), types.void, {
+    core.compiler.emit("THREAD_DETACH");
+});
+
+# Mutex operations
+types.function thread.mutexCreate = core.compiler.intrinsic((), types.mutex, {
+    core.compiler.emit("MUTEX_CREATE");
+});
+
+types.function thread.mutexLock = core.compiler.intrinsic((types.mutex), types.void, {
+    core.compiler.emit("MUTEX_LOCK");
+});
+
+types.function thread.mutexUnlock = core.compiler.intrinsic((types.mutex), types.void, {
+    core.compiler.emit("MUTEX_UNLOCK");
+});
+
+types.function thread.mutexDestroy = core.compiler.intrinsic((types.mutex), types.void, {
+    core.compiler.emit("MUTEX_DESTROY");
+});

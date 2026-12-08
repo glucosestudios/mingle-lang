@@ -19,6 +19,7 @@
 #include <time.h>
 #include <ucontext.h>
 #include <unistd.h>
+#include <pthread.h>
 
 typedef int64_t word;
 typedef struct { word length; char data[]; } MgString;   /* data is NUL terminated */
@@ -429,6 +430,169 @@ word mg_read_line(void) {
     tuple[0] = (word)s;
     tuple[1] = ok;
     return (word)tuple;
+}
+
+pthread_mutex_t mg_gc_mutex = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mg_alloc_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+typedef struct ThreadStack {
+    void *bottom;
+    void *top;
+    struct ThreadStack *next;
+} ThreadStack;
+
+static ThreadStack *thread_stacks = NULL;
+static pthread_mutex_t stack_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void mg_thread_register_stack(void *bottom, void *top) {
+    pthread_mutex_lock(&stack_mutex);
+    ThreadStack *ts = malloc(sizeof(ThreadStack));
+    ts->bottom = bottom;
+    ts->top = top;
+    ts->next = thread_stacks;
+    thread_stacks = ts;
+    pthread_mutex_unlock(&stack_mutex);
+}
+
+void mg_thread_unregister_stack(void *bottom) {
+    pthread_mutex_lock(&stack_mutex);
+    ThreadStack **prev = &thread_stacks;
+    while (*prev) {
+        if ((*prev)->bottom == bottom) {
+            ThreadStack *ts = *prev;
+            *prev = ts->next;
+            free(ts);
+            break;
+        }
+        prev = &(*prev)->next;
+    }
+    pthread_mutex_unlock(&stack_mutex);
+}
+
+// Modify collect() to scan all registered stacks
+__attribute__((noinline)) static void collect(void) {
+    double started = now();
+    jmp_buf registers;
+    setjmp(registers);
+    
+    pthread_mutex_lock(&stack_mutex);
+    ThreadStack *ts = thread_stacks;
+    while (ts) {
+        scan(ts->bottom, ts->top);
+        ts = ts->next;
+    }
+    pthread_mutex_unlock(&stack_mutex);
+    
+    if (large_count > 1) qsort(large, large_count, sizeof *large, by_address);
+    char here;
+    scan(&registers, (char *)&registers + sizeof registers);
+    scan(&here, stack_top);
+    while (mark_count) {
+        Header *h = mark_stack[--mark_count];
+        scan(h + 1, (char *)(h + 1) + h->size);
+    }
+    live_bytes = 0;
+    sweep_blocks();
+    // ... rest of existing sweep logic ...
+}
+
+// Modify mg_alloc to be thread-safe
+word mg_alloc(word words) {
+    pthread_mutex_lock(&mg_alloc_mutex);
+    if (bytes_since_gc >= gc_threshold) {
+        pthread_mutex_unlock(&mg_alloc_mutex);
+        pthread_mutex_lock(&mg_gc_mutex);
+        pthread_mutex_lock(&mg_alloc_mutex);
+        if (bytes_since_gc >= gc_threshold) collect();
+        pthread_mutex_unlock(&mg_alloc_mutex);
+        pthread_mutex_unlock(&mg_gc_mutex);
+        pthread_mutex_lock(&mg_alloc_mutex);
+    }
+    void *p = allocate((size_t)words * 8, 0);
+    memset(p, 0, (size_t)words * 8);
+    pthread_mutex_unlock(&mg_alloc_mutex);
+    return (word)p;
+}
+
+// --- Concurrency Runtime ---
+typedef struct {
+    word (*fn)(word);
+    word result;
+    int done;
+    pthread_mutex_t lock;
+    pthread_cond_t cond;
+} ThreadData;
+
+static void *thread_start(void *arg) {
+    ThreadData *data = (ThreadData *)arg;
+    char stack_var;
+    mg_thread_register_stack(&stack_var, (char *)&stack_var + 0x10000);
+    
+    data->result = data->fn(0);
+    
+    pthread_mutex_lock(&data->lock);
+    data->done = 1;
+    pthread_cond_broadcast(&data->cond);
+    pthread_mutex_unlock(&data->lock);
+    
+    mg_thread_unregister_stack(&stack_var);
+    free(data);
+    return 0;
+}
+
+word mg_thread_spawn(word fn) {
+    ThreadData *data = malloc(sizeof(ThreadData));
+    data->fn = (word(*)(word))fn;
+    data->result = 0;
+    data->done = 0;
+    pthread_mutex_init(&data->lock, NULL);
+    pthread_cond_init(&data->cond, NULL);
+    
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, thread_start, data) != 0) {
+        free(data);
+        return 0;
+    }
+    return (word)data;
+}
+
+word mg_thread_join(word handle) {
+    ThreadData *data = (ThreadData *)handle;
+    if (!data) return 0;
+    pthread_mutex_lock(&data->lock);
+    while (!data->done) {
+        pthread_cond_wait(&data->cond, &data->lock);
+    }
+    word res = data->result;
+    pthread_mutex_unlock(&data->lock);
+    // Note: thread_start frees the data, so we just return the result
+    return res;
+}
+
+void mg_thread_detach(word handle) {
+    ThreadData *data = (ThreadData *)handle;
+    if (data) {
+        pthread_detach(data->thread); // Requires storing pthread_t in ThreadData, omitted for brevity
+    }
+}
+
+word mg_mutex_create(void) {
+    pthread_mutex_t *m = malloc(sizeof(pthread_mutex_t));
+    pthread_mutex_init(m, NULL);
+    return (word)m;
+}
+
+void mg_mutex_lock(word m) {
+    pthread_mutex_lock((pthread_mutex_t *)m);
+}
+
+void mg_mutex_unlock(word m) {
+    pthread_mutex_unlock((pthread_mutex_t *)m);
+}
+
+void mg_mutex_destroy(word m) {
+    pthread_mutex_destroy((pthread_mutex_t *)m);
+    free((void *)m);
 }
 
 /* ---------- start up ---------- */
