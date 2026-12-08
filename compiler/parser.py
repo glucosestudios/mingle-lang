@@ -64,9 +64,12 @@ class Parser:
             self.expect("=")
             result = self.node("decl", name, (first, self.expression()), line)
         elif self.accept("="):
-            if first.kind != "name":
-                self.fail("only a name can be assigned to")
-            result = self.node("assign", first.value, (self.expression(),), line)
+            if first.kind == "name":
+                result = self.node("assign", first.value, (self.expression(),), line)
+            elif first.kind == "index":
+                result = self.node("assign_index", None, (first, self.expression()), line)
+            else:
+                self.fail("only a name or an indexed element can be assigned to")
         else:
             result = self.node("expr", None, (first,), line)
         self.expect(";")

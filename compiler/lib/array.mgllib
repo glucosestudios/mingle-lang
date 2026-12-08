@@ -1,0 +1,24 @@
+use(":/core/compiler");
+use(":/std");
+use(":/types");
+
+# Create an array of n zero elements
+types.function array.create = core.compiler.intrinsic((types.int size), types.array, {
+    core.compiler.emit("ARR_CREATE");
+});
+
+# Get the length of an array
+types.function array.length = core.compiler.intrinsic((types.array arr), types.int, {
+    core.compiler.emit("ARR_LEN");
+});
+
+# Get element at index (same as arr[i])
+types.function array.get = core.compiler.intrinsic((types.array arr, types.int i), types.int, {
+    core.compiler.emit("ARR_GET");
+});
+
+# Set element at index (same as arr[i] = v)
+types.function array.set = core.compiler.intrinsic((types.array arr, types.int i, types.int value), types.void, {
+    core.compiler.emit("ARR_SET");
+    core.compiler.emit("PUSH_VOID");
+});

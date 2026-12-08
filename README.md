@@ -1,6 +1,6 @@
 # Mingle
 
-Mingle is a small, statically typed programming language designed for simplicity and performance. It features a custom compiler, a virtual machine, and native compilation through LLVM.
+Mingle is a small, statically typed programming language designed for simplicity and performance. It features a custom compiler and native compilation through LLVM.
 
 ## Getting Started
 
@@ -29,7 +29,6 @@ The compiler generates a native executable by default.
 
 - Statically typed language
 - Native compilation through LLVM
-- Custom bytecode and virtual machine (MbVM)
 - Functions, closures, recursion, and tuples
 - Built-in standard library
 

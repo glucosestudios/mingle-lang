@@ -1,6 +1,6 @@
 # Mingle language specification
 
-For AI models reading or writing Mingle. Describes the current `mglc`, `mbvm` (bytecode version 2) and the native back end
+For AI models reading or writing Mingle. Describes the current `mglc` and the native back end
 
 ## Read this first
 
@@ -187,23 +187,22 @@ Import with `use(":/std");`, `use(":/io");` and `use(":/types");`.
 ## Toolchain
 
 ```
-python3 mglc.py program.mgl          # writes program.mgb
-python3 mglc.py program.mgl -d       # also prints the bytecode
-mbvm program.mgb
+python3 mglc.py program.mgl          # native executable by default
+python3 mglc.py program.mgl -d       # also prints disassembly
 
 python3 mglc.py program.mgl --native -o program   # native executable (LLVM, needs llvmlite and cc)
 ./program
 ```
 
 Native options: `-O0` to `-O3` (default 3) and `--emit-llvm FILE` to keep the optimised IR. The native
-program behaves like `mbvm` except: runtime errors start with `mingle:`; the call depth is limited by a
+program behaves like the VM except: runtime errors start with `mingle:`; the call depth is limited by a
 256 MiB stack instead of 100000 frames; and the optimiser may turn non-tail recursion that only
 accumulates a value into a loop. Memory is garbage collected, so self-referencing local functions do not leak.
 `MINGLE_GC_STATS=1 ./program` prints collector statistics on exit.
 
-Compile errors name the file and line. Runtime errors start with `mbvm:` and exit with code 1. The binary format is defined in `mbvm-bytecode.md`.
+Compile errors name the file and line. Runtime errors start with `mingle:` and exit with code 1.
 
 ## Known limits
 
-- Self-referencing local functions leak memory in `mbvm` (the standard library no longer uses any). The native back end collects them.
+- Self-referencing local functions are collected by the GC (no leaks).
 - `:/current`, `core.vm.fetch`, software interrupts and arrays are design ideas that are not implemented.

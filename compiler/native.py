@@ -1,8 +1,8 @@
-"""Native back end: MbVM bytecode -> LLVM IR -> machine code.
+"""Native back end: compiler instructions -> LLVM IR -> machine code.
 
 The front end (lexer, parser, type checker, macro expansion) is untouched and
-still produces bytecode. That bytecode is already statically typed and its
-operand stack depth is fixed at every instruction, so it translates directly:
+still produces instructions. Those instructions are already statically typed and their
+operand stack depth is fixed at every instruction, so they translate directly:
 
 * every value is one i64 (int, bool 0/1, void 0, or a pointer to a heap object)
 * each local slot and each operand stack position becomes an alloca, which
@@ -60,6 +60,10 @@ declare i64  @mg_rnd_int(i64, i64) nounwind
 declare i64  @mg_time_now() nounwind
 declare i64  @mg_time_millis() nounwind
 declare void @mg_time_sleep(i64) nounwind
+declare i64 @mg_arr_create(i64) nounwind
+declare i64 @mg_arr_get(i64, i64) nounwind
+declare void @mg_arr_set(i64, i64, i64) nounwind
+declare i64 @mg_arr_len(i64) nounwind
 """
 
 
@@ -86,6 +90,16 @@ def effect(op, arg, stack, functions):
         s[-1] = None
     elif op in ("NOT", "STR_LEN", "INT_TO_STR", "STR_TO_INT", "CELL_GET", "GET"):
         s[-1] = None
+    elif op == "ARR_CREATE":
+        s.pop()
+        s.append(None)                          # 1 -> 1 (size -> array)
+    elif op == "ARR_GET":
+        s.pop()
+        s[-1] = None                            # 2 -> 1 (array, index -> element)
+    elif op == "ARR_SET":
+        del s[-3:]                              # 3 -> 0 (array, index, value -> void)
+    elif op == "ARR_LEN":
+        s[-1] = None                            # 1 -> 1 (array -> length)
     elif op == "CALL":
         del s[len(s) - arg:]
         s[-1] = None
@@ -382,6 +396,20 @@ class Emitter:
                 push(d - arg, v)
             elif op == "GET":
                 push(d - 1, load_at(pop(d - 1), arg))
+            elif op == "ARR_CREATE":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_arr_create(i64 {pop(d - 1)})")
+                push(d - 1, r)
+            elif op == "ARR_GET":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_arr_get(i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+                push(d - 2, r)
+            elif op == "ARR_SET":
+                emit(f"  call void @mg_arr_set(i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+            elif op == "ARR_LEN":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_arr_len(i64 {pop(d - 1)})")
+                push(d - 1, r)
             elif op == "JUMP":
                 emit(f"  br label %bb{arg}")
                 terminated = True

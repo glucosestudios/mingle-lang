@@ -1,5 +1,4 @@
 use(":/core/compiler");
-use(":/core/vm");
 use(":/std");
 
 core.compiler.type types.int = core.compiler.type("int");
@@ -58,16 +57,16 @@ types.function types.cast = core.compiler.intrinsic((types.string x, core.compil
     core.compiler.emit("STR_TO_INT");
 });
 
-types.function types.length = std.function((types.string s), types.int, {
-    return(core.vm.length(s));
+types.function types.length = core.compiler.intrinsic((types.string s), types.int, {
+    core.compiler.emit("STR_LEN");
 });
 
-types.function types.charAt = std.function((types.string s, types.int i), types.string, {
-    return(core.vm.charAt(s, i));
+types.function types.charAt = core.compiler.intrinsic((types.string s, types.int i), types.string, {
+    core.compiler.emit("CHAR_AT");
 });
 
-types.function types.slice = std.function((types.string s, types.int start, types.int end), types.string, {
-    return(core.vm.slice(s, start, end));
+types.function types.slice = core.compiler.intrinsic((types.string s, types.int start, types.int end), types.string, {
+    core.compiler.emit("STR_SLICE");
 });
 
 types.function types.indexOfAny = std.function((types.string s, types.string chars, types.int from), types.int, {

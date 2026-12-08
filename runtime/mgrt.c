@@ -6,7 +6,7 @@
  * Memory is managed by a small conservative mark-and-sweep collector. It scans
  * the machine stack, registers and every live object for words that point into
  * an allocated object, so compiled code needs no GC bookkeeping at all.
- * Cycles (self-referencing local functions) are collected, unlike in mbvm.
+ * Cycles (self-referencing local functions) are collected.
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -22,6 +22,7 @@
 
 typedef int64_t word;
 typedef struct { word length; char data[]; } MgString;   /* data is NUL terminated */
+typedef struct { word length; word data[]; } MgArray;    /* array of words */
 
 /* ---------- errors ---------- */
 static void flush_out(void) { fflush(stdout); }
@@ -327,6 +328,35 @@ word mg_str_to_int(word text) {
     return negative ? (word)(0 - value) : (word)value;
 bad:
     trap("not an int: ", s->data);
+}
+
+/* ---------- arrays ---------- */
+
+#define MAX_ARRAY (1 << 22)
+
+word mg_arr_create(word size) {
+    if (size < 0) trap("negative array size", 0);
+    if ((uint64_t)size > MAX_ARRAY) trap("array too large", 0);
+    MgArray *a = allocate(sizeof(word) + (size_t)size * sizeof(word), 0);
+    a->length = size;
+    return (word)a;
+}
+
+word mg_arr_get(word arr, word index) {
+    MgArray *a = (MgArray *)arr;
+    if (index < 0 || index >= a->length) trap("array index out of bounds", 0);
+    return a->data[index];
+}
+
+void mg_arr_set(word arr, word index, word value) {
+    MgArray *a = (MgArray *)arr;
+    if (index < 0 || index >= a->length) trap("array index out of bounds", 0);
+    a->data[index] = value;
+}
+
+word mg_arr_len(word arr) {
+    MgArray *a = (MgArray *)arr;
+    return a->length;
 }
 
 /* ---------- input and output ---------- */

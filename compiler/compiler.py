@@ -177,6 +177,20 @@ class Compiler:
             self.expect(context, node.items[0], local[1])
             f.emit("LOAD", local[0])
             f.emit("CELL_SET")
+        elif node.kind == "assign_index":
+            index_node = node.items[0]
+            value_node = node.items[1]
+            obj_type = self.expression(context, index_node.items[0])
+            if obj_type == "array":
+                self.expect(context, index_node.items[1], "int")
+                self.expect(context, value_node, "int")
+                f.emit("ARR_SET")
+            elif isinstance(obj_type, tuple) and obj_type[0] == "array":
+                self.expect(context, index_node.items[1], "int")
+                self.expect(context, value_node, obj_type[1])
+                f.emit("ARR_SET")
+            else:
+                fail(node, "only arrays support element assignment")
         else:
             type_ = self.expression(context, node.items[0], statement=True)
             if type_ == "never":
@@ -249,14 +263,24 @@ class Compiler:
                 fail(node, "a bare block takes no inputs; use std.function")
             return self.closure(context, [], fn[2], node)
         if node.kind == "index":
-            tuple_type = self.expression(context, node.items[0])
+            obj_type = self.expression(context, node.items[0])
             index = node.items[1]
-            if isinstance(tuple_type, str) or tuple_type[0] != "tuple":
-                fail(node, "only tuples can be indexed")
-            if index.kind != "int" or index.value >= len(tuple_type[1]):
-                fail(node, "a tuple index must be a constant that is in range")
-            f.emit("GET", index.value)
-            return tuple_type[1][index.value]
+            if isinstance(obj_type, str):
+                if obj_type != "array":
+                    fail(node, "only tuples and arrays can be indexed")
+                self.expect(context, index, "int")
+                f.emit("ARR_GET")
+                return "int"
+            if obj_type[0] == "tuple":
+                if index.kind != "int" or index.value >= len(obj_type[1]):
+                    fail(node, "a tuple index must be a constant that is in range")
+                f.emit("GET", index.value)
+                return obj_type[1][index.value]
+            if obj_type[0] == "array":
+                self.expect(context, index, "int")
+                f.emit("ARR_GET")
+                return obj_type[1]
+            fail(node, "only tuples and arrays can be indexed")
         if node.kind == "unary" and node.value == "-" and node.items[0].kind == "int":
             if node.items[0].value > 2 ** 63:
                 fail(node, "number is too large")

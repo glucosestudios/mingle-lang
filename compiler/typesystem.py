@@ -10,6 +10,8 @@ def show(t):
     if t[0] == "fn":
         out = "?" if t[2] is None else show(t[2])
         return f"function(({', '.join(map(show, t[1]))}), {out})"
+    if t[0] == "array":
+        return f"array({show(t[1])})"
     return t[1]
 
 
@@ -24,7 +26,11 @@ def unify(want, got, generics):
         return unify(generics[want[1]], got, generics)
     if isinstance(want, str) or isinstance(got, str):
         return got if want == got else None
-    if want[0] != got[0] or len(want[1]) != len(got[1]):
+    if want[0] != got[0]:
+        return None
+    if want[0] == "array":
+        return ("array", unify(want[1], got[1], generics))
+    if len(want[1]) != len(got[1]):
         return None
     parts = [unify(w, g, generics) for w, g in zip(want[1], got[1])]
     if None in parts:
@@ -37,7 +43,7 @@ def unify(want, got, generics):
 
 def parse_type(node):
     if node.kind == "name":
-        if node.value in ("types.int", "types.string", "types.bool", "types.void"):
+        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.array"):
             return node.value[6:]
     elif node.kind == "call" and node.items[0].kind == "name":
         name, args = node.items[0].value, node.items[1:]
@@ -47,6 +53,8 @@ def parse_type(node):
             inputs = args[0].items if args[0].kind == "group" else (args[0],)
             params = tuple(parse_type(i.items[0] if i.kind == "param" else i) for i in inputs)
             return ("fn", params, parse_type(args[1]))
+        if name == "types.array" and len(args) == 1:
+            return ("array", parse_type(args[0]))
         if name == "core.compiler.generic":
             return ("gen", args[0].value)
     raise CompileError(f"{node.file}:{node.line}: not a supported type "
