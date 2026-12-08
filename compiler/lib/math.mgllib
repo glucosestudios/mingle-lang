@@ -1,3 +1,4 @@
+use(":/core/compiler");
 use(":/std");
 use(":/types");
 
@@ -46,3 +47,11 @@ types.function math.tryDiv = std.function((types.int a, types.int b), types.tupl
         return(types.tuple(a / b, true));
     }));
 });
+
+types.function math.sqrt = core.compiler.intrinsic((types.float x), types.float, { core.compiler.emit("MATH_SQRT"); });
+types.function math.sin = core.compiler.intrinsic((types.float x), types.float, { core.compiler.emit("MATH_SIN"); });
+types.function math.cos = core.compiler.intrinsic((types.float x), types.float, { core.compiler.emit("MATH_COS"); });
+types.function math.powF = core.compiler.intrinsic((types.float base, types.float exp), types.float, { core.compiler.emit("MATH_POW"); });
+types.function math.floor = core.compiler.intrinsic((types.float x), types.float, { core.compiler.emit("MATH_FLOOR"); });
+types.function math.ceil = core.compiler.intrinsic((types.float x), types.float, { core.compiler.emit("MATH_CEIL"); });
+types.function math.absF = core.compiler.intrinsic((types.float x), types.float, { core.compiler.emit("MATH_ABS"); });

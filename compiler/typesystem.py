@@ -5,6 +5,8 @@ from parser import CompileError
 def show(t):
     if isinstance(t, str):
         return t
+    if t[0] == "struct":
+        return f"struct({', '.join(f'{n}={show(t_)}' for n, t_ in t[1])})"
     if t[0] == "tuple":
         return f"tuple({', '.join(map(show, t[1]))})"
     if t[0] == "fn":
@@ -43,10 +45,18 @@ def unify(want, got, generics):
 
 def parse_type(node):
     if node.kind == "name":
-        if node.value in ("types.int", "types.string", "types.bool", "types.void"):
+        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.float"):
             return node.value[6:]
     elif node.kind == "call" and node.items[0].kind == "name":
         name, args = node.items[0].value, node.items[1:]
+        if name == "types.struct":
+            fields = []
+            for arg in args:
+                if arg.kind == "assign":
+                    fields.append((arg.value, parse_type(arg.items[0])))
+                else:
+                    raise CompileError(f"{node.file}:{node.line}: struct fields must be name=type")
+            return ("struct", tuple(fields))
         if name == "types.tuple":
             return ("tuple", tuple(parse_type(a) for a in args))
         if name == "types.function" and len(args) == 2:

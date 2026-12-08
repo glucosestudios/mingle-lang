@@ -118,6 +118,10 @@ class Parser:
         result = []
         while not self.accept(")"):
             item = self.expression()
+            if self.token.kind == "PUNCT" and self.token.text == "=":
+                self.pos += 1
+                value = self.expression()
+                item = self.node("assign", item.value, (value,))
             if self.token.kind == "NAME":
                 item = self.node("param", self.token.text, (item,), item.line)
                 self.pos += 1
@@ -129,6 +133,9 @@ class Parser:
 
     def primary(self):
         token = self.token
+        if token.kind == "FLOAT":
+            self.pos += 1
+            return self.node("float", float(token.text), line=token.line)
         if token.kind == "NUMBER":
             self.pos += 1
             return self.node("int", int(token.text), line=token.line)

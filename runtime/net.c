@@ -118,3 +118,53 @@ long long mg_net_recv(long long sock, long long max_len) {
 void mg_net_close(long long sock) {
     close((int)sock);
 }
+
+#include <stdint.h>
+#include <poll.h>
+#include <fcntl.h>
+
+typedef int64_t word;
+
+extern long long mg_new_pair(long long a, long long b);
+
+word mg_net_recv_try(word sock_w, word max_w) {
+    int sock = (int)sock_w;
+    int max = (int)max_w;
+    if (max <= 0) return mg_new_pair(mg_new_string(NULL, 0), 0);
+    char *buf = malloc(max);
+    if (!buf) return mg_new_pair(mg_new_string(NULL, 0), 3);
+    
+    int r = recv(sock, buf, max, 0);
+    if (r < 0) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            free(buf);
+            return mg_new_pair(mg_new_string(NULL, 0), 1); // timeout
+        }
+        free(buf);
+        return mg_new_pair(mg_new_string(NULL, 0), 3); // error
+    }
+    if (r == 0) {
+        free(buf);
+        return mg_new_pair(mg_new_string(NULL, 0), 2); // EOF
+    }
+    word str = mg_new_string(buf, r);
+    free(buf);
+    return mg_new_pair(str, 0); // ok
+}
+
+word mg_net_wait_readable(word sock_w, word ms_w) {
+    int sock = (int)sock_w;
+    int ms = (int)ms_w;
+    struct pollfd pfd;
+    pfd.fd = sock;
+    pfd.events = POLLIN;
+    int r = poll(&pfd, 1, ms);
+    return r > 0 ? 1 : 0;
+}
+
+word mg_net_set_nonblocking(word sock_w) {
+    int sock = (int)sock_w;
+    int flags = fcntl(sock, F_GETFL, 0);
+    if (flags == -1) return 0;
+    return fcntl(sock, F_SETFL, flags | O_NONBLOCK) != -1 ? 1 : 0;
+}

@@ -23,6 +23,8 @@ from parser import CompileError
 RUNTIME = Path(__file__).resolve().parent.parent / "runtime"
 
 BINARY = {"ADD": "add", "SUB": "sub", "MUL": "mul"}
+FBINARY = {"FADD": "fadd", "FSUB": "fsub", "FMUL": "fmul", "FDIV": "fdiv"}
+FCOMPARE = {"FEQ": "oeq", "FLT": "olt", "FLE": "ole"}
 COMPARE = {"LT": "slt", "LE": "sle", "EQ": "eq"}
 NULLARY_CALLS = {                     # no operands, one result
     "OS_ARGC": "mg_os_argc",
@@ -39,6 +41,8 @@ STRING_CALLS = {                      # two operands, one result
     "NET_TIMEOUT": "mg_net_set_timeout",
     "FS_WRITE": "mg_fs_write",
     "FS_APPEND": "mg_fs_append",
+    "MATH_POW": "mg_math_pow",
+    "ARR_TRY_GET": "mg_arr_try_get",
 }
 UNARY_CALLS = {                       # one operand, one result
     "STR_TRY_TO_INT": "mg_str_try_to_int",
@@ -50,6 +54,23 @@ UNARY_CALLS = {                       # one operand, one result
     "CRYPTO_RANDOM": "mg_crypto_random_bytes",
     "FS_READ": "mg_fs_read",
     "FS_EXISTS": "mg_fs_exists",
+    "MATH_SQRT": "mg_math_sqrt",
+    "MATH_SIN": "mg_math_sin",
+    "MATH_COS": "mg_math_cos",
+    "MATH_FLOOR": "mg_math_floor",
+    "MATH_CEIL": "mg_math_ceil",
+    "MATH_ABS": "mg_math_abs",
+    "FLOAT_TO_STR": "mg_float_to_str",
+    "STR_TO_FLOAT": "mg_str_to_float",
+    "INT_TO_FLOAT": "mg_int_to_float",
+    "FLOAT_TO_INT": "mg_float_to_int",
+    "NET_RECV_TRY": "mg_net_recv_try",
+    "NET_WAIT_READABLE": "mg_net_wait_readable",
+    "NET_SET_NONBLOCKING": "mg_net_set_nonblocking",
+    "TLS_CONNECT": "mg_tls_connect",
+    "TLS_SEND": "mg_tls_send",
+    "TLS_RECV": "mg_tls_recv",
+    "TLS_CLOSE": "mg_tls_close",
     "FS_REMOVE": "mg_fs_remove",
     "OS_ARG": "mg_os_arg",
     "OS_ENV": "mg_os_env",
@@ -112,6 +133,27 @@ declare i64 @mg_fs_read(i64) nounwind
 declare i64 @mg_fs_write(i64, i64) nounwind
 declare i64 @mg_fs_append(i64, i64) nounwind
 declare i64 @mg_fs_exists(i64) nounwind
+declare i64 @mg_math_sqrt(i64) nounwind
+declare i64 @mg_math_sin(i64) nounwind
+declare i64 @mg_math_cos(i64) nounwind
+declare i64 @mg_math_pow(i64, i64) nounwind
+declare i64 @mg_math_floor(i64) nounwind
+declare i64 @mg_math_ceil(i64) nounwind
+declare i64 @mg_math_abs(i64) nounwind
+declare i64 @mg_float_to_str(i64) nounwind
+declare i64 @mg_str_to_float(i64) nounwind
+declare i64 @mg_int_to_float(i64) nounwind
+declare i64 @mg_float_to_int(i64) nounwind
+declare i64 @mg_arr_try_get(i64, i64) nounwind
+declare i64 @mg_arr_try_set(i64, i64, i64) nounwind
+declare i64 @mg_net_recv_try(i64, i64) nounwind
+declare i64 @mg_net_wait_readable(i64, i64) nounwind
+declare i64 @mg_net_set_nonblocking(i64) nounwind
+declare i64 @mg_tls_connect(i64, i64) nounwind
+declare i64 @mg_tls_send(i64, i64) nounwind
+declare i64 @mg_tls_recv(i64, i64) nounwind
+declare void @mg_tls_close(i64) nounwind
+
 declare i64 @mg_fs_remove(i64) nounwind
 declare i64 @mg_os_argc() nounwind
 declare i64 @mg_os_arg(i64) nounwind
@@ -132,19 +174,21 @@ def effect(op, arg, stack, functions):
         s.append(arg)
     elif op in ("STORE", "POP", "WRITE", "JUMP_IF_FALSE"):
         s.pop()
+    elif op == "SET":
+        del s[-2:]
     elif op == "CELL_SET":
         del s[-2:]
     elif op == "CLOSURE":
         n = functions[arg].captures
         del s[len(s) - n:]
         s.append(None)
-    elif op in ("ADD", "SUB", "MUL", "DIV", "EQ", "LT", "LE") or op in STRING_CALLS:
+    elif op in ("ADD", "SUB", "MUL", "DIV", "EQ", "LT", "LE") or op in STRING_CALLS or op in FBINARY or op in FCOMPARE:
         s.pop()
         s[-1] = None
-    elif op == "STR_SLICE":
+    elif op in ("STR_SLICE", "ARR_TRY_SET"):
         del s[-2:]
         s[-1] = None
-    elif op in ("NOT", "STR_LEN", "INT_TO_STR", "STR_TO_INT", "CELL_GET", "GET"):
+    elif op in ("NOT", "STR_LEN", "INT_TO_STR", "STR_TO_INT", "FLOAT_TO_STR", "STR_TO_FLOAT", "INT_TO_FLOAT", "FLOAT_TO_INT", "CELL_GET", "GET", "FNEG", "SET"):
         s[-1] = None
     elif op == "ARR_CREATE":
         s.pop()
@@ -354,7 +398,14 @@ class Emitter:
             d = len(states[pc])               # stack depth in front of this instruction
             if op == "PUSH_CONST":
                 value = self.constants[arg]
-                push(d, f"ptrtoint (ptr @s.{arg} to i64)" if isinstance(value, str) else str(value))
+                if isinstance(value, str):
+                    push(d, f"ptrtoint (ptr @s.{arg} to i64)")
+                elif isinstance(value, float):
+                    import struct
+                    as_int = int.from_bytes(struct.pack('d', value), 'little')
+                    push(d, str(as_int))
+                else:
+                    push(d, str(value))
             elif op == "PUSH_BOOL":
                 push(d, str(arg))
             elif op == "PUSH_VOID":
@@ -401,6 +452,35 @@ class Emitter:
                 r = tmp()
                 emit(f"  {r} = {BINARY[op]} i64 {pop(d - 2)}, {pop(d - 1)}")
                 push(d - 2, r)
+            elif op in FBINARY:
+                a, b = pop(d - 2), pop(d - 1)
+                fa = tmp()
+                emit(f"  {fa} = bitcast i64 {a} to double")
+                fb = tmp()
+                emit(f"  {fb} = bitcast i64 {b} to double")
+                r = tmp()
+                emit(f"  {r} = {FBINARY[op]} double {fa}, {fb}")
+                ir = tmp()
+                emit(f"  {ir} = bitcast double {r} to i64")
+                push(d - 2, ir)
+            elif op in FCOMPARE:
+                a, b = pop(d - 2), pop(d - 1)
+                fa = tmp()
+                emit(f"  {fa} = bitcast i64 {a} to double")
+                fb = tmp()
+                emit(f"  {fb} = bitcast i64 {b} to double")
+                c = tmp()
+                emit(f"  {c} = fcmp {FCOMPARE[op]} double {fa}, {fb}")
+                push(d - 2, boolean(c))
+            elif op == "FNEG":
+                a = pop(d - 1)
+                fa = tmp()
+                emit(f"  {fa} = bitcast i64 {a} to double")
+                r = tmp()
+                emit(f"  {r} = fneg double {fa}")
+                ir = tmp()
+                emit(f"  {ir} = bitcast double {r} to i64")
+                push(d - 1, ir)
             elif op in COMPARE:
                 c = tmp()
                 emit(f"  {c} = icmp {COMPARE[op]} i64 {pop(d - 2)}, {pop(d - 1)}")
@@ -441,9 +521,13 @@ class Emitter:
                 emit(f"  call void @mg_net_close(i64 {pop(d - 1)})")
             elif op == "EXIT":
                 emit(f"  call void @mg_exit(i64 {pop(d - 1)})")
-            elif op == "STR_SLICE":
+            elif op in ("STR_SLICE", "ARR_TRY_SET"):
                 r = tmp()
                 emit(f"  {r} = call i64 @mg_slice(i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
+                push(d - 3, r)
+            elif op == "ARR_TRY_SET":
+                r = tmp()
+                emit(f"  {r} = call i64 @mg_arr_try_set(i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
                 push(d - 3, r)
             elif op == "STR_LEN":
                 push(d - 1, load_at(pop(d - 1), 0))
@@ -466,6 +550,10 @@ class Emitter:
                 push(d - arg, v)
             elif op == "GET":
                 push(d - 1, load_at(pop(d - 1), arg))
+            elif op == "SET":
+                v = pop(d - 2)
+                p = pop(d - 1)
+                store_at(p, arg, v)
             elif op == "ARR_CREATE":
                 r = tmp()
                 emit(f"  {r} = call i64 @mg_arr_create(i64 {pop(d - 1)})")
@@ -609,6 +697,10 @@ def link(ir, output, opt=3, keep_ir=None):
             libs = ["-lraylib", "-lGL", "-lX11"] + libs
         if uses("mg_crypto_"):
             sources.append("crypto.c")
+            libs.insert(0, "-lcrypto")
+        if uses("mg_tls_"):
+            sources.append("tls.c")
+            libs.insert(0, "-lssl")
             libs.insert(0, "-lcrypto")
         command = ["cc", "-O2", "-Wno-deprecated-declarations", "-o", str(output), str(object_file),
                    *[str(RUNTIME / name) for name in sources], *libs]

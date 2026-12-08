@@ -7,6 +7,7 @@ SPEC = [
     ("NEWLINE", r"\n"),
     ("SPACE", r"[ \t\r]+"),
     ("STRING", r'"(?:\\.|[^"\\\n])*"'),  # <-- THIS IS THE CORRECTED LINE
+    ("FLOAT", r"\d+\.\d+"),
     ("NUMBER", r"\d+"),
     ("NAME", r"[A-Za-z_]\w*"),
     ("PUNCT", r"==|!=|<=|>=|&&|\|\||[-+*/=<>!(){}\[\],;.]"),

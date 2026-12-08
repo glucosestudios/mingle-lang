@@ -125,3 +125,29 @@ types.function types.isInt = std.function((types.string s), types.bool, {
     types.int start = std.if(types.charAt(s, 0) == "-", { return(1); }, { return(0); });
     return(start < types.length(s) && core.types.allDigits(s, start));
 });
+
+types.function types.cast = core.compiler.intrinsic((types.float x, core.compiler.typeOf(types.string) target), types.string, {
+    core.compiler.emit("FLOAT_TO_STR");
+});
+types.function types.cast = core.compiler.intrinsic((types.string x, core.compiler.typeOf(types.float) target), types.float, {
+    core.compiler.emit("STR_TO_FLOAT");
+});
+types.function types.cast = core.compiler.intrinsic((types.int x, core.compiler.typeOf(types.float) target), types.float, {
+    core.compiler.emit("INT_TO_FLOAT");
+});
+types.function types.cast = core.compiler.intrinsic((types.float x, core.compiler.typeOf(types.int) target), types.int, {
+    core.compiler.emit("FLOAT_TO_INT");
+});
+
+core.compiler.operator("+", core.compiler.intrinsic((types.float a, types.float b), types.float, { core.compiler.emit("FADD"); }));
+core.compiler.operator("-", core.compiler.intrinsic((types.float a, types.float b), types.float, { core.compiler.emit("FSUB"); }));
+core.compiler.operator("*", core.compiler.intrinsic((types.float a, types.float b), types.float, { core.compiler.emit("FMUL"); }));
+core.compiler.operator("/", core.compiler.intrinsic((types.float a, types.float b), types.float, { core.compiler.emit("FDIV"); }));
+core.compiler.operator("==", core.compiler.intrinsic((types.float a, types.float b), types.bool, { core.compiler.emit("FEQ"); }));
+core.compiler.operator("!=", core.compiler.intrinsic((types.float a, types.float b), types.bool, { core.compiler.emit("FEQ"); core.compiler.emit("NOT"); }));
+core.compiler.operator("<", core.compiler.intrinsic((types.float a, types.float b), types.bool, { core.compiler.emit("FLT"); }));
+core.compiler.operator("<=", core.compiler.intrinsic((types.float a, types.float b), types.bool, { core.compiler.emit("FLE"); }));
+core.compiler.operator(">", core.compiler.intrinsic((types.float a, types.float b), types.bool, { core.compiler.emit("FLE"); core.compiler.emit("NOT"); }));
+core.compiler.operator(">=", core.compiler.intrinsic((types.float a, types.float b), types.bool, { core.compiler.emit("FLT"); core.compiler.emit("NOT"); }));
+
+core.compiler.operator("-", core.compiler.intrinsic((types.float x), types.float, { core.compiler.emit("FNEG"); }));

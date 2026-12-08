@@ -1,0 +1,14 @@
+use(":/std");
+use(":/io");
+use(":/types");
+use(":/math");
+
+types.function main = std.function((), types.void, {
+    types.float x = 3.14;
+    types.float y = 2.0;
+    types.float z = x * y;
+    io.printLn(types.cast(z, types.string));
+    io.printLn(types.cast(math.sqrt(9.0), types.string));
+});
+
+types.function std.entry = main;

@@ -47,3 +47,51 @@ void mg_time_sleep(word ms) {
     ts.tv_nsec = (ms % 1000) * 1000000L;
     nanosleep(&ts, NULL);
 }
+#include <math.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+
+typedef int64_t word;
+extern word mg_new_string(const char *data, word length);
+
+static word from_f64(double v) {
+    word r;
+    memcpy(&r, &v, sizeof(word));
+    return r;
+}
+
+static double to_f64(word v) {
+    double r;
+    memcpy(&r, &v, sizeof(double));
+    return r;
+}
+
+word mg_math_sqrt(word x) { return from_f64(sqrt(to_f64(x))); }
+word mg_math_sin(word x) { return from_f64(sin(to_f64(x))); }
+word mg_math_cos(word x) { return from_f64(cos(to_f64(x))); }
+word mg_math_pow(word a, word b) { return from_f64(pow(to_f64(a), to_f64(b))); }
+word mg_math_floor(word x) { return from_f64(floor(to_f64(x))); }
+word mg_math_ceil(word x) { return from_f64(ceil(to_f64(x))); }
+word mg_math_abs(word x) { return from_f64(fabs(to_f64(x))); }
+
+word mg_float_to_str(word x) {
+    char buf[64];
+    double v = to_f64(x);
+    int len = snprintf(buf, sizeof(buf), "%.17g", v);
+    return mg_new_string(buf, len);
+}
+
+word mg_str_to_float(word x) {
+    const char *s = (const char *)x + 8;
+    double v = strtod(s, NULL);
+    return from_f64(v);
+}
+
+word mg_int_to_float(word x) {
+    return from_f64((double)x);
+}
+
+word mg_float_to_int(word x) {
+    return (word)to_f64(x);
+}

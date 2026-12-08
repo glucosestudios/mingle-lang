@@ -1,0 +1,19 @@
+use(":/core/compiler");
+use(":/types");
+
+types.function tls.connect = core.compiler.intrinsic((types.string host, types.int port), types.int, {
+    core.compiler.emit("TLS_CONNECT");
+});
+
+types.function tls.send = core.compiler.intrinsic((types.int conn, types.string data), types.int, {
+    core.compiler.emit("TLS_SEND");
+});
+
+types.function tls.recv = core.compiler.intrinsic((types.int conn, types.int max), types.string, {
+    core.compiler.emit("TLS_RECV");
+});
+
+types.function tls.close = core.compiler.intrinsic((types.int conn), types.void, {
+    core.compiler.emit("TLS_CLOSE");
+    core.compiler.emit("PUSH_VOID");
+});

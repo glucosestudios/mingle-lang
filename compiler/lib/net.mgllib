@@ -38,3 +38,15 @@ types.function net.close = core.compiler.intrinsic((types.int sock), types.void,
 types.function net.setTimeout = core.compiler.intrinsic((types.int sock, types.int ms), types.bool, {
     core.compiler.emit("NET_TIMEOUT");
 });
+
+types.function net.recvTry = core.compiler.intrinsic((types.int sock, types.int max), types.tuple(types.string, types.int), {
+    core.compiler.emit("NET_RECV_TRY");
+});
+
+types.function net.waitReadable = core.compiler.intrinsic((types.int sock, types.int ms), types.bool, {
+    core.compiler.emit("NET_WAIT_READABLE");
+});
+
+types.function net.setNonBlocking = core.compiler.intrinsic((types.int sock), types.bool, {
+    core.compiler.emit("NET_SET_NONBLOCKING");
+});

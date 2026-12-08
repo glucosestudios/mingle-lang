@@ -185,8 +185,19 @@ class Compiler:
                 self.expect(context, index_node.items[1], "int")
                 self.expect(context, value_node, obj_type[1])
                 f.emit("ARR_SET")
+            elif isinstance(obj_type, tuple) and obj_type[0] == "struct":
+                index = index_node.items[1]
+                if index.kind != "str":
+                    fail(node, "struct field must be a string")
+                name = index.value
+                for i, (n, t) in enumerate(obj_type[1]):
+                    if n == name:
+                        self.expect(context, value_node, t)
+                        f.emit("SET", i)
+                        return
+                fail(node, f"struct has no field '{name}'")
             else:
-                fail(node, "only arrays support element assignment")
+                fail(node, "only arrays and structs support element assignment")
         else:
             type_ = self.expression(context, node.items[0], statement=True)
             if type_ == "never":
@@ -241,10 +252,14 @@ class Compiler:
             i = len(self.constants)
             self.constants.append(value)
         context.function.emit("PUSH_CONST", i)
-        return "string" if isinstance(value, str) else "int"
+        if isinstance(value, str): return "string"
+        if isinstance(value, float): return "float"
+        return "int"
 
     def expression(self, context, node, want=None, statement=False):
         f = context.function
+        if node.kind == "float":
+            return self.constant(context, node.value)
         if node.kind == "int":
             if node.value >= 2 ** 63:
                 fail(node, "number is too large")
@@ -272,7 +287,18 @@ class Compiler:
                 self.expect(context, index, "int")
                 f.emit("ARR_GET")
                 return obj_type[1]
-            fail(node, "only tuples and arrays can be indexed")
+            elif obj_type[0] == "struct":
+                if index.kind != "str":
+                    fail(node, "struct field must be a string")
+                name = index.value
+                for i, (n, t) in enumerate(obj_type[1]):
+                    if n == name:
+                        f.emit("GET", i)
+                        return t
+                fail(node, f"struct has no field '{name}'")
+            fail(node, "only tuples, arrays and structs can be indexed")
+        if node.kind == "unary" and node.value == "-" and node.items[0].kind == "float":
+            return self.constant(context, -node.items[0].value)
         if node.kind == "unary" and node.value == "-" and node.items[0].kind == "int":
             if node.items[0].value > 2 ** 63:
                 fail(node, "number is too large")
@@ -334,6 +360,27 @@ class Compiler:
             parts = tuple(self.expect(context, a, w) for a, w in zip(args, wanted))
             f.emit("MAKE_TUPLE", len(args))
             return ("tuple", parts)
+        if name == "types.struct":
+            if isinstance(want, tuple) and want[0] == "struct":
+                fields = want[1]
+                if len(args) != len(fields):
+                    fail(node, "wrong number of struct fields")
+                named_args = [a for a in args if a.kind == "assign"]
+                pos_args = [a for a in args if a.kind != "assign"]
+                if named_args and pos_args:
+                    fail(node, "cannot mix named and positional struct fields")
+                if named_args:
+                    arg_dict = {a.value: a.items[0] for a in args}
+                    for n, t in fields:
+                        if n not in arg_dict:
+                            fail(node, f"missing struct field '{n}'")
+                        self.expect(context, arg_dict[n], t)
+                else:
+                    for a, (n, t) in zip(args, fields):
+                        self.expect(context, a, t)
+                f.emit("MAKE_TUPLE", len(fields))
+                return want
+            fail(node, "struct type cannot be inferred")
         if name and not context.lookup(name):
             if context.user and name.startswith("core."):
                 fail(node, ".mgl files cannot access core")

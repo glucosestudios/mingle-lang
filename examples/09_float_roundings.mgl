@@ -1,0 +1,12 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function main = std.function((), types.void, {
+    types.float x = 3.14;
+    types.string s = types.cast(x, types.string);
+    types.float y = types.cast(s, types.float);
+    io.printLn(types.cast(x == y, types.string));  # should print "1" (true)
+});
+
+types.function std.entry = main;

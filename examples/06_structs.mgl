@@ -1,0 +1,13 @@
+use(":/std");
+use(":/io");
+use(":/types");
+
+types.function main = std.function((), types.void, {
+    types.struct(age=types.int, name=types.string) p = types.struct(age=25, name="Alice");
+    io.printLn(types.cast(p["age"], types.string));
+    p["age"] = 30;
+    io.printLn(types.cast(p["age"], types.string));
+    io.printLn(p["name"]);
+});
+
+types.function std.entry = main;

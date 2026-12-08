@@ -3,41 +3,32 @@ use(":/std");
 use(":/types");
 
 # Create an array of n zero elements
-types.function array.create = core.compiler.intrinsic((types.int size), types.array(types.int), {
+types.function array.create = core.compiler.intrinsic((types.int size), types.array(core.compiler.generic("T")), {
     core.compiler.emit("ARR_CREATE");
 });
 
 # Get the length of an array
-types.function array.length = core.compiler.intrinsic((types.array(types.int) arr), types.int, {
+types.function array.length = core.compiler.intrinsic((types.array(core.compiler.generic("T")) arr), types.int, {
     core.compiler.emit("ARR_LEN");
 });
 
 # Get element at index (same as arr[i])
-types.function array.get = core.compiler.intrinsic((types.array(types.int) arr, types.int i), types.int, {
+types.function array.get = core.compiler.intrinsic((types.array(core.compiler.generic("T")) arr, types.int i), core.compiler.generic("T"), {
     core.compiler.emit("ARR_GET");
 });
 
 # Set element at index (same as arr[i] = v)
-types.function array.set = core.compiler.intrinsic((types.array(types.int) arr, types.int i, types.int value), types.void, {
+types.function array.set = core.compiler.intrinsic((types.array(core.compiler.generic("T")) arr, types.int i, core.compiler.generic("T") value), types.void, {
     core.compiler.emit("ARR_SET");
     core.compiler.emit("PUSH_VOID");
 });
 
 # Graceful versions: no runtime error when the index is out of range.
 # tryGet gives (value, ok); trySet gives whether the write happened.
-types.function array.tryGet = std.function((types.array(types.int) arr, types.int i), types.tuple(types.int, types.bool), {
-    return(std.if(i >= 0 && i < array.length(arr), {
-        return(types.tuple(array.get(arr, i), true));
-    }, {
-        return(types.tuple(0, false));
-    }));
+types.function array.tryGet = core.compiler.intrinsic((types.array(core.compiler.generic("T")) arr, types.int i), types.tuple(core.compiler.generic("T"), types.bool), {
+    core.compiler.emit("ARR_TRY_GET");
 });
 
-types.function array.trySet = std.function((types.array(types.int) arr, types.int i, types.int value), types.bool, {
-    return(std.if(i >= 0 && i < array.length(arr), {
-        array.set(arr, i, value);
-        return(true);
-    }, {
-        return(false);
-    }));
+types.function array.trySet = core.compiler.intrinsic((types.array(core.compiler.generic("T")) arr, types.int i, core.compiler.generic("T") value), types.bool, {
+    core.compiler.emit("ARR_TRY_SET");
 });
