@@ -1,13 +1,4 @@
-/* mgrt: runtime for natively compiled Mingle programs.
- *
- * Every Mingle value is one 64-bit word: an int, a bool (0/1), void (0) or a
- * pointer to a heap object (string, tuple, closure, cell).
- *
- * Memory is managed by a small conservative mark-and-sweep collector. It scans
- * the machine stack, registers and every live object for words that point into
- * an allocated object, so compiled code needs no GC bookkeeping at all.
- * Cycles (self-referencing local functions) are collected.
- */
+/* mgrt: runtime for natively compiled Mingle programs. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <setjmp.h>
@@ -22,8 +13,8 @@
 #include <pthread.h>
 
 typedef int64_t word;
-typedef struct { word length; char data[]; } MgString;   /* data is NUL terminated */
-typedef struct { word length; word data[]; } MgArray;    /* array of words */
+typedef struct { word length; char data[]; } MgString;
+typedef struct { word length; word data[]; } MgArray;
 
 /* ---------- errors ---------- */
 static void flush_out(void) { fflush(stdout); }
@@ -38,15 +29,11 @@ __attribute__((noreturn, cold)) void mg_trap_div_zero(void) { trap("division by 
 __attribute__((noreturn, cold)) void mg_trap_div_overflow(void) { trap("division overflow", 0); }
 __attribute__((noreturn, cold)) void mg_stack_overflow(void) { trap("call stack overflow", 0); }
 
-/* ---------- garbage collector ----------
- * Small objects live in 64 KiB blocks, one size class per block, so finding
- * the object a word points into is a block lookup plus a division. Large
- * objects are malloc'ed and kept in an array that is sorted for each collection.
- */
+/* ---------- garbage collector ---------- */
 typedef struct Header {
-    uint64_t size;          /* payload bytes */
-    uint8_t allocated, marked, atomic, pad[5];   /* atomic: payload holds no pointers (strings) */
-} Header;                   /* 16 bytes, so payloads stay 16-byte aligned */
+    uint64_t size;
+    uint8_t allocated, marked, atomic, pad[5];
+} Header;
 
 #define BLOCK_BYTES ((size_t)1 << 16)
 #define BLOCK_HEAD 64
@@ -56,7 +43,7 @@ static const uint32_t class_sizes[] = {32, 48, 64, 96, 128, 192, 256, 384, 512, 
 typedef struct Block { uint32_t cell_size, cells; } Block;
 typedef struct Free { struct Free *next; } Free;
 
-static Block **blocks;                          /* sorted by address */
+static Block **blocks;
 static size_t block_count, block_capacity;
 static uintptr_t heap_lo = UINTPTR_MAX, heap_hi;
 static Free *free_cells[CLASSES];
@@ -66,8 +53,8 @@ static size_t large_count, large_capacity;
 static uintptr_t large_lo = UINTPTR_MAX, large_hi;
 
 static size_t bytes_since_gc, gc_threshold = 32u << 20, live_bytes;
-static char *stack_top;                         /* scan range ends here, set by main */
-uintptr_t mg_stack_limit;                       /* read by compiled code */
+static char *stack_top;
+uintptr_t mg_stack_limit;
 
 static Header **mark_stack;
 static size_t mark_count, mark_capacity;
@@ -97,7 +84,6 @@ static Block *find_block(uintptr_t base) {
     return 0;
 }
 
-/* The allocated object containing address a (interior pointers count), or 0. */
 static Header *find(uintptr_t a) {
     if (a >= heap_lo && a < heap_hi) {
         Block *block = find_block(a & ~(BLOCK_BYTES - 1));
@@ -146,7 +132,7 @@ static void sweep_blocks(void) {
         while (class_sizes[cls] != block->cell_size) cls++;
         Free *local = 0;
         size_t live = 0;
-        for (size_t c = block->cells; c-- > 0;) {        /* reverse, so cells are reused in address order */
+        for (size_t c = block->cells; c-- > 0;) {
             Header *h = (Header *)(first + c * block->cell_size);
             if (h->allocated && h->marked) { h->marked = 0; live++; live_bytes += block->cell_size; }
             else {
@@ -168,14 +154,61 @@ static void sweep_blocks(void) {
     block_count = kept;
 }
 
+/* --- Thread Safety for GC --- */
+static pthread_mutex_t mg_alloc_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+typedef struct ThreadStack {
+    void *bottom;
+    void *top;
+    struct ThreadStack *next;
+} ThreadStack;
+
+static ThreadStack *thread_stacks = NULL;
+static pthread_mutex_t stack_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void mg_thread_register_stack(void *bottom, void *top) {
+    pthread_mutex_lock(&stack_mutex);
+    ThreadStack *ts = malloc(sizeof(ThreadStack));
+    ts->bottom = bottom;
+    ts->top = top;
+    ts->next = thread_stacks;
+    thread_stacks = ts;
+    pthread_mutex_unlock(&stack_mutex);
+}
+
+void mg_thread_unregister_stack(void *bottom) {
+    pthread_mutex_lock(&stack_mutex);
+    ThreadStack **prev = &thread_stacks;
+    while (*prev) {
+        if ((*prev)->bottom == bottom) {
+            ThreadStack *ts = *prev;
+            *prev = ts->next;
+            free(ts);
+            break;
+        }
+        prev = &(*prev)->next;
+    }
+    pthread_mutex_unlock(&stack_mutex);
+}
+
 __attribute__((noinline)) static void collect(void) {
     double started = now();
-    jmp_buf registers;                           /* spills callee-saved registers */
+    jmp_buf registers;
     setjmp(registers);
     if (large_count > 1) qsort(large, large_count, sizeof *large, by_address);
     char here;
+    
     scan(&registers, (char *)&registers + sizeof registers);
     scan(&here, stack_top);
+    
+    pthread_mutex_lock(&stack_mutex);
+    ThreadStack *ts = thread_stacks;
+    while (ts) {
+        scan(ts->bottom, ts->top);
+        ts = ts->next;
+    }
+    pthread_mutex_unlock(&stack_mutex);
+
     while (mark_count) {
         Header *h = mark_stack[--mark_count];
         scan(h + 1, (char *)(h + 1) + h->size);
@@ -229,6 +262,7 @@ static void add_block(size_t cls) {
 }
 
 static void *allocate(size_t size, int atomic) {
+    pthread_mutex_lock(&mg_alloc_mutex);
     if (bytes_since_gc >= gc_threshold) collect();
     size_t need = size + sizeof(Header);
     Header *h;
@@ -254,15 +288,19 @@ static void *allocate(size_t size, int atomic) {
         bytes_since_gc += need;
     }
     h->size = size; h->allocated = 1; h->marked = 0; h->atomic = (uint8_t)atomic;
-    return h + 1;
+    void *p = h + 1;
+    pthread_mutex_unlock(&mg_alloc_mutex);
+    return p;
 }
 
-/* ---------- allocation entry points used by compiled code ---------- */
-word mg_alloc(word words) { void *p = allocate((size_t)words * 8, 0); memset(p, 0, (size_t)words * 8); return (word)p; }
+word mg_alloc(word words) { 
+    void *p = allocate((size_t)words * 8, 0); 
+    memset(p, 0, (size_t)words * 8); 
+    return (word)p; 
+}
 
 /* ---------- strings ---------- */
 #define MAX_STRING (1 << 26)
-
 typedef struct { word length; char data[2]; } StaticChar;
 static StaticChar single[256], empty_string = {0, {0, 0}};
 
@@ -273,8 +311,6 @@ static MgString *new_string(size_t length) {
     return s;
 }
 
-/* For the other runtime files: a new Mingle string of `length` bytes copied from
- * `data` (zero-filled when data is NULL). Always NUL terminated, GC-atomic. */
 word mg_new_string(const char *data, word length) {
     if (length <= 0) return (word)&empty_string;
     if ((uint64_t)length > MAX_STRING) trap("string too long", 0);
@@ -287,7 +323,7 @@ word mg_new_string(const char *data, word length) {
 word mg_concat(word a, word b) {
     MgString *x = (MgString *)a, *y = (MgString *)b;
     if ((uint64_t)x->length + (uint64_t)y->length > MAX_STRING) trap("string too long", 0);
-    if (!y->length) return a;                    /* strings are immutable: sharing is safe */
+    if (!y->length) return a;
     if (!x->length) return b;
     MgString *s = new_string((size_t)(x->length + y->length));
     memcpy(s->data, x->data, (size_t)x->length);
@@ -324,7 +360,6 @@ word mg_int_to_str(word n) {
     return (word)s;
 }
 
-/* For the other runtime files: a (a, b) tuple, laid out like any Mingle tuple. */
 word mg_new_pair(word a, word b) {
     word *tuple = (word *)allocate(2 * sizeof(word), 0);
     tuple[0] = a;
@@ -333,7 +368,7 @@ word mg_new_pair(word a, word b) {
 }
 
 /* ---------- process ---------- */
-int mg_argc;          /* the program's own arguments, without the program name */
+int mg_argc;
 char **mg_argv;
 
 void mg_exit(word code) {
@@ -341,14 +376,12 @@ void mg_exit(word code) {
     _exit((int)code);
 }
 
-/* bool -> "true" / "false": static strings, so nothing is allocated */
 static struct { word length; char data[8]; } true_string = {4, "true"}, false_string = {5, "false"};
 
 word mg_bool_to_str(word value) {
     return value ? (word)&true_string : (word)&false_string;
 }
 
-/* Parses a decimal int; returns 0 (and leaves *out alone) if text is not one. */
 static int parse_int(const MgString *s, word *out) {
     const char *p = s->data, *end = s->data + s->length;
     int negative = p < end && *p == '-';
@@ -372,7 +405,6 @@ word mg_str_to_int(word text) {
     return value;
 }
 
-/* Graceful version: a (value, ok) tuple, like mg_read_line. value is 0 when ok is false. */
 word mg_str_try_to_int(word text) {
     word value = 0;
     int ok = parse_int((MgString *)text, &value);
@@ -380,7 +412,6 @@ word mg_str_try_to_int(word text) {
 }
 
 /* ---------- arrays ---------- */
-
 #define MAX_ARRAY (1 << 22)
 
 word mg_arr_create(word size) {
@@ -432,124 +463,60 @@ word mg_read_line(void) {
     return (word)tuple;
 }
 
-pthread_mutex_t mg_gc_mutex = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mg_alloc_mutex = PTHREAD_MUTEX_INITIALIZER;
+/* ---------- Concurrency Runtime ---------- */
 
-typedef struct ThreadStack {
-    void *bottom;
-    void *top;
-    struct ThreadStack *next;
-} ThreadStack;
+/* Mingle function signature: env + up to 8 args (padded with 0 by compiler) */
+typedef word (*mgl_fn_t)(word env, word a0, word a1, word a2, word a3, word a4, word a5, word a6, word a7);
 
-static ThreadStack *thread_stacks = NULL;
-static pthread_mutex_t stack_mutex = PTHREAD_MUTEX_INITIALIZER;
-
-void mg_thread_register_stack(void *bottom, void *top) {
-    pthread_mutex_lock(&stack_mutex);
-    ThreadStack *ts = malloc(sizeof(ThreadStack));
-    ts->bottom = bottom;
-    ts->top = top;
-    ts->next = thread_stacks;
-    thread_stacks = ts;
-    pthread_mutex_unlock(&stack_mutex);
-}
-
-void mg_thread_unregister_stack(void *bottom) {
-    pthread_mutex_lock(&stack_mutex);
-    ThreadStack **prev = &thread_stacks;
-    while (*prev) {
-        if ((*prev)->bottom == bottom) {
-            ThreadStack *ts = *prev;
-            *prev = ts->next;
-            free(ts);
-            break;
-        }
-        prev = &(*prev)->next;
-    }
-    pthread_mutex_unlock(&stack_mutex);
-}
-
-// Modify collect() to scan all registered stacks
-__attribute__((noinline)) static void collect(void) {
-    double started = now();
-    jmp_buf registers;
-    setjmp(registers);
-    
-    pthread_mutex_lock(&stack_mutex);
-    ThreadStack *ts = thread_stacks;
-    while (ts) {
-        scan(ts->bottom, ts->top);
-        ts = ts->next;
-    }
-    pthread_mutex_unlock(&stack_mutex);
-    
-    if (large_count > 1) qsort(large, large_count, sizeof *large, by_address);
-    char here;
-    scan(&registers, (char *)&registers + sizeof registers);
-    scan(&here, stack_top);
-    while (mark_count) {
-        Header *h = mark_stack[--mark_count];
-        scan(h + 1, (char *)(h + 1) + h->size);
-    }
-    live_bytes = 0;
-    sweep_blocks();
-    // ... rest of existing sweep logic ...
-}
-
-// Modify mg_alloc to be thread-safe
-word mg_alloc(word words) {
-    pthread_mutex_lock(&mg_alloc_mutex);
-    if (bytes_since_gc >= gc_threshold) {
-        pthread_mutex_unlock(&mg_alloc_mutex);
-        pthread_mutex_lock(&mg_gc_mutex);
-        pthread_mutex_lock(&mg_alloc_mutex);
-        if (bytes_since_gc >= gc_threshold) collect();
-        pthread_mutex_unlock(&mg_alloc_mutex);
-        pthread_mutex_unlock(&mg_gc_mutex);
-        pthread_mutex_lock(&mg_alloc_mutex);
-    }
-    void *p = allocate((size_t)words * 8, 0);
-    memset(p, 0, (size_t)words * 8);
-    pthread_mutex_unlock(&mg_alloc_mutex);
-    return (word)p;
-}
-
-// --- Concurrency Runtime ---
 typedef struct {
-    word (*fn)(word);
+    word fn_value;       /* The Mingle closure/function wrapper pointer */
     word result;
-    int done;
+    int result_ready;
+    pthread_t thread;
     pthread_mutex_t lock;
-    pthread_cond_t cond;
+    void *stack_addr;
+    size_t stack_size;
 } ThreadData;
 
 static void *thread_start(void *arg) {
     ThreadData *data = (ThreadData *)arg;
-    char stack_var;
-    mg_thread_register_stack(&stack_var, (char *)&stack_var + 0x10000);
+    word fn_ptr = data->fn_value;
     
-    data->result = data->fn(0);
+    void *stack_addr = NULL;
+    size_t stack_size = 0;
+    pthread_attr_t attr;
+    if (pthread_getattr_np(pthread_self(), &attr) == 0) {
+        pthread_attr_getstack(&attr, &stack_addr, &stack_size);
+        mg_thread_register_stack(stack_addr, (char *)stack_addr + stack_size);
+        pthread_attr_destroy(&attr);
+    }
+    
+    /* CRITICAL FIX: Dereference the wrapper to get the actual executable code pointer */
+    mgl_fn_t actual_fn = (mgl_fn_t)*(word *)fn_ptr;
+    
+    /* Call with env = fn_ptr, and 0s for the rest (matching compiler padding) */
+    word res = actual_fn(fn_ptr, 0, 0, 0, 0, 0, 0, 0, 0);
+    
+    if (stack_addr) {
+        mg_thread_unregister_stack(stack_addr);
+    }
     
     pthread_mutex_lock(&data->lock);
-    data->done = 1;
-    pthread_cond_broadcast(&data->cond);
+    data->result = res;
+    data->result_ready = 1;
     pthread_mutex_unlock(&data->lock);
     
-    mg_thread_unregister_stack(&stack_var);
-    free(data);
     return 0;
 }
 
 word mg_thread_spawn(word fn) {
-    ThreadData *data = malloc(sizeof(ThreadData));
-    data->fn = (word(*)(word))fn;
-    data->result = 0;
-    data->done = 0;
+    if (!fn) return 0;
+    ThreadData *data = calloc(1, sizeof(ThreadData));
+    data->fn_value = fn;
+    data->result_ready = 0;
     pthread_mutex_init(&data->lock, NULL);
-    pthread_cond_init(&data->cond, NULL);
     
-    pthread_t thread;
-    if (pthread_create(&thread, NULL, thread_start, data) != 0) {
+    if (pthread_create(&data->thread, NULL, thread_start, data) != 0) {
         free(data);
         return 0;
     }
@@ -559,20 +526,25 @@ word mg_thread_spawn(word fn) {
 word mg_thread_join(word handle) {
     ThreadData *data = (ThreadData *)handle;
     if (!data) return 0;
+    
+    /* Safely wait for the thread to finish and clean up its stack */
+    pthread_join(data->thread, NULL);
+    
     pthread_mutex_lock(&data->lock);
-    while (!data->done) {
-        pthread_cond_wait(&data->cond, &data->lock);
-    }
     word res = data->result;
     pthread_mutex_unlock(&data->lock);
-    // Note: thread_start frees the data, so we just return the result
+    
+    pthread_mutex_destroy(&data->lock);
+    free(data);
     return res;
 }
 
 void mg_thread_detach(word handle) {
     ThreadData *data = (ThreadData *)handle;
     if (data) {
-        pthread_detach(data->thread); // Requires storing pthread_t in ThreadData, omitted for brevity
+        pthread_detach(data->thread);
+        /* Note: ThreadData struct leaks if detached, as join won't free it. 
+           The thread itself and its stack are properly cleaned up. */
     }
 }
 
@@ -596,10 +568,10 @@ void mg_mutex_destroy(word m) {
 }
 
 /* ---------- start up ---------- */
-extern word mgl_entry(void);                      /* generated */
+extern word mgl_entry(void);
 
 static ucontext_t main_context, program_context;
-#define STACK_BYTES ((size_t)1 << 28)             /* 256 MiB of address space, touched lazily */
+#define STACK_BYTES ((size_t)1 << 28)
 
 static void program_main(void) {
     mgl_entry();
@@ -618,7 +590,7 @@ int main(int argc, char **argv) {
                        MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK, -1, 0);
     if (stack == MAP_FAILED) trap("cannot allocate the call stack", 0);
     stack_top = stack + STACK_BYTES;
-    mg_stack_limit = (uintptr_t)stack + (1 << 16);   /* head room for the runtime itself */
+    mg_stack_limit = (uintptr_t)stack + (1 << 16);
     getcontext(&program_context);
     program_context.uc_stack.ss_sp = stack;
     program_context.uc_stack.ss_size = STACK_BYTES;

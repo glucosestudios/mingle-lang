@@ -170,6 +170,14 @@ declare i64 @mg_rl_mouse_x() nounwind
 declare i64 @mg_rl_mouse_y() nounwind
 declare i64 @mg_rl_mouse_down(i64) nounwind
 declare i64 @mg_rl_mouse_pressed(i64) nounwind
+
+declare i64 @mg_thread_spawn(i64) nounwind
+declare i64 @mg_thread_join(i64) nounwind
+declare void @mg_thread_detach(i64) nounwind
+declare i64 @mg_mutex_create() nounwind
+declare void @mg_mutex_lock(i64) nounwind
+declare void @mg_mutex_unlock(i64) nounwind
+declare void @mg_mutex_destroy(i64) nounwind
 """
 
 def effect(op, arg, stack, functions):

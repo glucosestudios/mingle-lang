@@ -6,15 +6,15 @@ core.compiler.type("types.threadHandle");
 core.compiler.type("types.mutex");
 
 # Thread operations
-types.function thread.spawn = core.compiler.intrinsic((types.function((), types.int)), types.threadHandle, {
+types.function thread.spawn = core.compiler.intrinsic((types.function((), types.int) task), types.threadHandle, {
     core.compiler.emit("THREAD_SPAWN");
 });
 
-types.function thread.join = core.compiler.intrinsic((types.threadHandle), types.int, {
+types.function thread.join = core.compiler.intrinsic((types.threadHandle handle), types.int, {
     core.compiler.emit("THREAD_JOIN");
 });
 
-types.function thread.detach = core.compiler.intrinsic((types.threadHandle), types.void, {
+types.function thread.detach = core.compiler.intrinsic((types.threadHandle handle), types.void, {
     core.compiler.emit("THREAD_DETACH");
 });
 
@@ -23,14 +23,14 @@ types.function thread.mutexCreate = core.compiler.intrinsic((), types.mutex, {
     core.compiler.emit("MUTEX_CREATE");
 });
 
-types.function thread.mutexLock = core.compiler.intrinsic((types.mutex), types.void, {
+types.function thread.mutexLock = core.compiler.intrinsic((types.mutex m), types.void, {
     core.compiler.emit("MUTEX_LOCK");
 });
 
-types.function thread.mutexUnlock = core.compiler.intrinsic((types.mutex), types.void, {
+types.function thread.mutexUnlock = core.compiler.intrinsic((types.mutex m), types.void, {
     core.compiler.emit("MUTEX_UNLOCK");
 });
 
-types.function thread.mutexDestroy = core.compiler.intrinsic((types.mutex), types.void, {
+types.function thread.mutexDestroy = core.compiler.intrinsic((types.mutex m), types.void, {
     core.compiler.emit("MUTEX_DESTROY");
 });

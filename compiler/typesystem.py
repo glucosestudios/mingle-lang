@@ -45,9 +45,9 @@ def fail_type(node, message, code, collector, **kwargs):
 
 def parse_type(node, collector=None):
     if node.kind == "name":
-        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.array", 
-                          "types.threadHandle", "types.mutex"):  # Add these
-            return node.value[6:]  # Strip "types." prefix
+        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.array",
+                          "types.float", "types.threadHandle", "types.mutex"):
+            return node.value[6:]
     elif node.kind == "call" and node.items[0].kind == "name":
         name, args = node.items[0].value, node.items[1:]
         if name == "types.tuple":
@@ -61,10 +61,17 @@ def parse_type(node, collector=None):
         if name == "core.compiler.generic":
             return ("gen", args[0].value)
     
+    # Show what we actually got
+    type_repr = f"{node.kind}"
+    if node.kind == "name":
+        type_repr = f"name({node.value})"
+    elif node.kind == "call" and node.items:
+        type_repr = f"call({node.items[0].value if node.items[0].kind == 'name' else '?'})"
+    
     if collector:
-        fail_type(node, "Not a supported type (function parameters need types.function((inputs), output))", "E0023", collector)
+        fail_type(node, f"Not a supported type: {type_repr}. Function parameters need types.function((inputs), output)", "E0023", collector)
     else:
-        raise Exception(f"{node.file}:{getattr(node, 'start_line', 0)}: not a supported type")
+        raise Exception(f"{node.file}:{getattr(node, 'start_line', 0)}: not a supported type: {type_repr}")
     return "void"
 
 def signature(inputs, output, collector=None):
