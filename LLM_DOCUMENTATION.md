@@ -18,7 +18,7 @@ Small, statically typed language with two execution paths:
 
 Key facts:
 - **No `if`/`else`/`while`/`for` syntax.** Control flow via `std.if`, `std.while`, recursion.
-- **Statically typed**, no implicit conversions, no floats, no arrays, no structs.
+- **Statically typed**, no implicit conversions, no floats, no structs; arrays hold ints only.
 - **Every value is one 64-bit word:** int, bool (0/1), void (0), or heap pointer (string/tuple/closure/cell).
 - **Functions are values** and capture variables (closures).
 - **Tail calls optimized** (direct return-call uses no extra stack).
@@ -104,7 +104,7 @@ All types carry the `types.` prefix. Internal representation (`typesystem.py`):
 | — | `"never"` | no value produced (internal) |
 
 Type rules:
-- **No floats, arrays, structs, or implicit conversions.**
+- **No floats, structs, or implicit conversions.** Arrays exist but hold only ints.
 - `types.int` wraps on overflow; `types.string` immutable.
 - Every declaration needs a value: `types.int count = 0;`
 - `types.cast(int, types.string)` → string; `types.cast(string, types.int)` → int (runtime error if invalid/too large).
@@ -234,6 +234,8 @@ Import with `use(":/std");`, `use(":/io");`, `use(":/types");`. Others: `use(":/
 |----------|-----------|--------|
 | `types.cast` | `(int, typeOf(string))` → string | int → string |
 | `types.cast` | `(string, typeOf(int))` → int | string → int; runtime error if invalid/too large |
+| `types.cast` | `(bool, typeOf(string))` → string | `"true"` / `"false"` |
+| `types.tryCast` | `(string, typeOf(int))` → `tuple(int, bool)` | string → int as `(value, ok)`; never a runtime error |
 | `types.length` | `(string)` → int | byte length |
 | `types.charAt` | `(string, int)` → string | one byte as string, `""` if out of range |
 | `types.slice` | `(string, int, int)` → string | substring, excluding `end` |
@@ -260,6 +262,8 @@ Import with `use(":/std");`, `use(":/io");`, `use(":/types");`. Others: `use(":/
 ### `math`
 
 `math.abs`, `math.min`, `math.max`, `math.clamp(x,lo,hi)`, `math.pow(base,exp)` (`exp≥0`, recursive), `math.gcd(a,b)`, `math.sign(x)` — all `(int...) → int`.
+
+Graceful variants return `(value, ok)` instead of a runtime error: `math.tryDiv(a,b)`, `array.tryGet(arr,i)`, `json.tryParseInt(s)`; `array.trySet(arr,i,v)` returns a bool.
 
 ### `util`
 
@@ -291,6 +295,35 @@ Colors via `raylib.color(r,g,b,a)` (packed int): `white`, `black`, `red`, `green
 | `raylib.isKeyPressed(key)` / `isKeyDown(key)` | bool |
 
 Key constants: `keyEscape=256`, `keySpace=32`, `keyEnter=257`, `keyLeft=263`, `keyRight=262`, `keyUp=265`, `keyDown=264`, `keyA=65`, `keyW=87`, `keyS=83`, `keyD=68`.
+
+### Other libraries (import each with `use(":/name");`)
+
+| Function | Result |
+| --- | --- |
+| `array.create(n)` | array of `n` zeros. Elements are ints only; at most 4,194,304 |
+| `array.length(a)`, `array.get(a, i)`, `array.set(a, i, v)` | length / element / void. `a[i]` also works. Out-of-range is a runtime error |
+| `os.exit(code)` | stops the whole program at once, from anywhere (`std.quit()` only leaves the nearest block) |
+| `os.argCount()` | number of command-line arguments (the program name is not counted) |
+| `os.arg(i)` | `(string, bool)`: argument `i` counting from 0 |
+| `os.env(name)` | `(string, bool)`: environment variable, `ok` false if unset |
+| `fs.read(path)` | `(string, bool)`: whole file, binary safe, up to 64 MB |
+| `fs.write(path, data)`, `fs.append(path, data)` | bool: whether it worked |
+| `fs.exists(path)`, `fs.remove(path)` | bool |
+| `net.connect(host, port)` | socket handle, or `-1`. IPv4 and IPv6 |
+| `net.listen(port)` | server socket, or `-1`. Accepts IPv6 and IPv4 clients where IPv6 exists |
+| `net.accept(server)` | client socket, or `-1` |
+| `net.send(sock, data)` | bytes sent, or `-1` |
+| `net.recv(sock, max)` | up to `max` bytes. `""` at end of stream, on error or after a timeout |
+| `net.setTimeout(sock, ms)` | bool: limit how long `recv`/`send` may block (0 = no limit) |
+| `net.close(sock)` | void |
+| `crypto.sha256(s)`, `crypto.md5(s)` | lowercase hex string |
+| `crypto.randomBytes(n)` | string of `n` random bytes (`""` if `n <= 0`) |
+| `json.stringifyInt/Bool/String/Null`, `json.parseInt/Bool/Null` | JSON text for a value / value from JSON text |
+| `util.assert(cond, msg)`, `util.assertEq(a, b, msg)` | print `assert failed: ...` and exit with code 1 when false |
+| `raylib.mouseX()`, `raylib.mouseY()` | mouse position in pixels |
+| `raylib.isMouseDown(b)`, `raylib.isMousePressed(b)` | bool. Buttons: `raylib.mouseLeft()`, `mouseRight()`, `mouseMiddle()` |
+
+Not available yet: floats, structs, arrays of anything but ints, TLS/HTTPS, threads and multi-client servers.
 
 ## 12. Modules, imports, and `core`
 
@@ -422,7 +455,7 @@ std.if(line == "quit", {}, { io.printLn(line); repl(); });
 2. **`std.if` is an expression; both branches must unify.** An empty branch `{}` produces void — only use it where void is expected, or structure so both branches produce the same type.
 3. **Non-void values cannot be ignored.** `someFuncReturningInt();` is an error. Wrap in `std.if` or assign to a variable, or call a void function.
 4. **No `break`, no `!`, no `%`, no `+=`.**
-5. **No floats, arrays, structs.** All numbers are `types.int`.
+5. **No floats or structs; arrays are int-only.** All numbers are `types.int`.
 7. **Integer division truncates toward zero; `/0` and `MIN/-1` trap.**
 8. **String escapes limited to `\n \t \" \\`.** No `\r`, `\x`, unicode escapes.
 9. **Strings are single-line in source** (lexer regex `[^\"\\\\\\n]*`).

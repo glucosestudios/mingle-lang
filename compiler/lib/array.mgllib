@@ -22,3 +22,22 @@ types.function array.set = core.compiler.intrinsic((types.array(types.int) arr, 
     core.compiler.emit("ARR_SET");
     core.compiler.emit("PUSH_VOID");
 });
+
+# Graceful versions: no runtime error when the index is out of range.
+# tryGet gives (value, ok); trySet gives whether the write happened.
+types.function array.tryGet = std.function((types.array(types.int) arr, types.int i), types.tuple(types.int, types.bool), {
+    return(std.if(i >= 0 && i < array.length(arr), {
+        return(types.tuple(array.get(arr, i), true));
+    }, {
+        return(types.tuple(0, false));
+    }));
+});
+
+types.function array.trySet = std.function((types.array(types.int) arr, types.int i, types.int value), types.bool, {
+    return(std.if(i >= 0 && i < array.length(arr), {
+        array.set(arr, i, value);
+        return(true);
+    }, {
+        return(false);
+    }));
+});

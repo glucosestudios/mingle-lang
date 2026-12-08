@@ -4,7 +4,7 @@
 #include <openssl/sha.h>
 #include <openssl/md5.h>
 
-extern long long mg_alloc(long long size);
+extern long long mg_new_string(const char *data, long long length);
 
 long long mg_crypto_sha256(long long data_ptr) {
     char* data = (char*)(data_ptr + 8);
@@ -18,10 +18,7 @@ long long mg_crypto_sha256(long long data_ptr) {
         sprintf(hex + i * 2, "%02x", hash[i]);
     }
     
-    long long result = mg_alloc(64);
-    *(long long*)result = 64;
-    memcpy((char*)(result + 8), hex, 64);
-    return result;
+    return mg_new_string(hex, 64);
 }
 
 long long mg_crypto_md5(long long data_ptr) {
@@ -36,17 +33,18 @@ long long mg_crypto_md5(long long data_ptr) {
         sprintf(hex + i * 2, "%02x", hash[i]);
     }
     
-    long long result = mg_alloc(32);
-    *(long long*)result = 32;
-    memcpy((char*)(result + 8), hex, 32);
-    return result;
+    return mg_new_string(hex, 32);
 }
 
 long long mg_crypto_random_bytes(long long n) {
-    long long result = mg_alloc(n);
-    *(long long*)result = n;
-    FILE* f = fopen("/dev/urandom", "rb");
-    fread((char*)(result + 8), 1, n, f);
-    fclose(f);
+    long long result = mg_new_string(NULL, n);   // empty for n <= 0, traps if too long
+    char* out = (char*)(result + 8);
+    long long len = *(long long*)result;
+    FILE* f = len > 0 ? fopen("/dev/urandom", "rb") : NULL;
+    if (len > 0 && (!f || fread(out, 1, (size_t)len, f) != (size_t)len)) {
+        fprintf(stderr, "mingle: cannot read /dev/urandom\n");
+        exit(1);
+    }
+    if (f) fclose(f);
     return result;
 }

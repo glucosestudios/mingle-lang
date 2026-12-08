@@ -1,0 +1,25 @@
+use(":/core/compiler");
+use(":/std");
+use(":/types");
+
+# Stop the whole program right now, from anywhere, with this exit code (0 = success).
+# std.quit() only leaves the nearest block.
+types.function os.exit = core.compiler.intrinsic((types.int code), types.void, {
+    core.compiler.emit("EXIT");
+    core.compiler.emit("PUSH_VOID");
+});
+
+# Number of command-line arguments (the program name is not counted).
+types.function os.argCount = core.compiler.intrinsic((), types.int, {
+    core.compiler.emit("OS_ARGC");
+});
+
+# Argument number i, counting from 0: (value, ok). ok is false if i is out of range.
+types.function os.arg = core.compiler.intrinsic((types.int i), types.tuple(types.string, types.bool), {
+    core.compiler.emit("OS_ARG");
+});
+
+# Environment variable: (value, ok). ok is false if it is not set.
+types.function os.env = core.compiler.intrinsic((types.string name), types.tuple(types.string, types.bool), {
+    core.compiler.emit("OS_ENV");
+});

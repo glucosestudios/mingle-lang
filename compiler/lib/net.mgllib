@@ -30,4 +30,11 @@ types.function net.recv = core.compiler.intrinsic((types.int sock, types.int max
 # Close a socket
 types.function net.close = core.compiler.intrinsic((types.int sock), types.void, {
     core.compiler.emit("NET_CLOSE");
+    core.compiler.emit("PUSH_VOID");
+});
+
+# Limit how long net.recv / net.send may block, in milliseconds (0 = no limit). Returns whether it worked.
+# After a timeout net.recv gives "" (just like end of stream) and net.send gives -1.
+types.function net.setTimeout = core.compiler.intrinsic((types.int sock, types.int ms), types.bool, {
+    core.compiler.emit("NET_TIMEOUT");
 });

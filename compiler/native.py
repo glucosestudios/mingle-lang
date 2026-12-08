@@ -12,6 +12,7 @@ operand stack depth is fixed at every instruction, so they translate directly:
   call is a guaranteed `musttail` call
 * variables that no closure captures are demoted from heap cells to registers
 """
+import re
 import subprocess
 import sys
 import tempfile
@@ -23,18 +24,37 @@ RUNTIME = Path(__file__).resolve().parent.parent / "runtime"
 
 BINARY = {"ADD": "add", "SUB": "sub", "MUL": "mul"}
 COMPARE = {"LT": "slt", "LE": "sle", "EQ": "eq"}
-STRING_CALLS = {
-    "CONCAT": "mg_concat", 
-    "CHAR_AT": "mg_char_at", 
+NULLARY_CALLS = {                     # no operands, one result
+    "OS_ARGC": "mg_os_argc",
+    "RL_MOUSE_X": "mg_rl_mouse_x",
+    "RL_MOUSE_Y": "mg_rl_mouse_y",
+}
+STRING_CALLS = {                      # two operands, one result
+    "CONCAT": "mg_concat",
+    "CHAR_AT": "mg_char_at",
     "STR_EQ": "mg_str_eq",
     "NET_CONNECT": "mg_net_connect",
-    "NET_LISTEN": "mg_net_listen",
-    "NET_ACCEPT": "mg_net_accept",
     "NET_SEND": "mg_net_send",
     "NET_RECV": "mg_net_recv",
+    "NET_TIMEOUT": "mg_net_set_timeout",
+    "FS_WRITE": "mg_fs_write",
+    "FS_APPEND": "mg_fs_append",
+}
+UNARY_CALLS = {                       # one operand, one result
+    "STR_TRY_TO_INT": "mg_str_try_to_int",
+    "BOOL_TO_STR": "mg_bool_to_str",
+    "NET_LISTEN": "mg_net_listen",
+    "NET_ACCEPT": "mg_net_accept",
     "CRYPTO_SHA256": "mg_crypto_sha256",
     "CRYPTO_MD5": "mg_crypto_md5",
-    "CRYPTO_RANDOM": "mg_crypto_random_bytes"
+    "CRYPTO_RANDOM": "mg_crypto_random_bytes",
+    "FS_READ": "mg_fs_read",
+    "FS_EXISTS": "mg_fs_exists",
+    "FS_REMOVE": "mg_fs_remove",
+    "OS_ARG": "mg_os_arg",
+    "OS_ENV": "mg_os_env",
+    "RL_MOUSE_DOWN": "mg_rl_mouse_down",
+    "RL_MOUSE_PRESSED": "mg_rl_mouse_pressed",
 }
 JUMPS = ("JUMP", "JUMP_IF_FALSE")
 ENDS = ("JUMP", "JUMP_IF_FALSE", "RET", "TAILCALL")
@@ -47,6 +67,8 @@ declare i64 @mg_slice(i64, i64, i64) nounwind
 declare i64 @mg_str_eq(i64, i64) nounwind memory(read)
 declare i64 @mg_int_to_str(i64) nounwind
 declare i64 @mg_str_to_int(i64) nounwind
+declare i64 @mg_str_try_to_int(i64) nounwind
+declare i64 @mg_bool_to_str(i64) nounwind
 declare void @mg_write(i64) nounwind
 declare i64 @mg_read_line() nounwind
 declare void @mg_trap_div_zero() noreturn cold nounwind
@@ -85,6 +107,20 @@ declare void @mg_net_close(i64) nounwind
 declare i64 @mg_crypto_sha256(i64) nounwind
 declare i64 @mg_crypto_md5(i64) nounwind
 declare i64 @mg_crypto_random_bytes(i64) nounwind
+declare i64 @mg_net_set_timeout(i64, i64) nounwind
+declare i64 @mg_fs_read(i64) nounwind
+declare i64 @mg_fs_write(i64, i64) nounwind
+declare i64 @mg_fs_append(i64, i64) nounwind
+declare i64 @mg_fs_exists(i64) nounwind
+declare i64 @mg_fs_remove(i64) nounwind
+declare i64 @mg_os_argc() nounwind
+declare i64 @mg_os_arg(i64) nounwind
+declare i64 @mg_os_env(i64) nounwind
+declare void @mg_exit(i64) nounwind
+declare i64 @mg_rl_mouse_x() nounwind
+declare i64 @mg_rl_mouse_y() nounwind
+declare i64 @mg_rl_mouse_down(i64) nounwind
+declare i64 @mg_rl_mouse_pressed(i64) nounwind
 """
 
 def effect(op, arg, stack, functions):
@@ -102,7 +138,7 @@ def effect(op, arg, stack, functions):
         n = functions[arg].captures
         del s[len(s) - n:]
         s.append(None)
-    elif op in ("ADD", "SUB", "MUL", "DIV", "EQ", "LT", "LE", "CONCAT", "CHAR_AT", "STR_EQ"):
+    elif op in ("ADD", "SUB", "MUL", "DIV", "EQ", "LT", "LE") or op in STRING_CALLS:
         s.pop()
         s[-1] = None
     elif op == "STR_SLICE":
@@ -141,13 +177,12 @@ def effect(op, arg, stack, functions):
         del s[-5:]
     elif op == "RL_CIRCLE":
         del s[-4:]
-    elif op == "NET_CLOSE":
+    elif op in ("NET_CLOSE", "EXIT"):
         s.pop()
-    elif op in ("NET_CONNECT", "NET_SEND", "NET_RECV"):
-        s.pop()
+    elif op in UNARY_CALLS:
         s[-1] = None
-    elif op in ("NET_LISTEN", "NET_ACCEPT", "CRYPTO_SHA256", "CRYPTO_MD5", "CRYPTO_RANDOM"):
-        s[-1] = None
+    elif op in NULLARY_CALLS:
+        s.append(None)
     elif op in ("TIME_NOW", "TIME_MILLIS"):
         s.append(None)
     elif op == "RND_INT":
@@ -394,6 +429,18 @@ class Emitter:
                 r = tmp()
                 emit(f"  {r} = call i64 @{STRING_CALLS[op]}(i64 {pop(d - 2)}, i64 {pop(d - 1)})")
                 push(d - 2, r)
+            elif op in UNARY_CALLS:
+                r = tmp()
+                emit(f"  {r} = call i64 @{UNARY_CALLS[op]}(i64 {pop(d - 1)})")
+                push(d - 1, r)
+            elif op in NULLARY_CALLS:
+                r = tmp()
+                emit(f"  {r} = call i64 @{NULLARY_CALLS[op]}()")
+                push(d, r)
+            elif op == "NET_CLOSE":
+                emit(f"  call void @mg_net_close(i64 {pop(d - 1)})")
+            elif op == "EXIT":
+                emit(f"  call void @mg_exit(i64 {pop(d - 1)})")
             elif op == "STR_SLICE":
                 r = tmp()
                 emit(f"  {r} = call i64 @mg_slice(i64 {pop(d - 3)}, i64 {pop(d - 2)}, i64 {pop(d - 1)})")
@@ -520,52 +567,6 @@ class Emitter:
                 push(d, r)
             elif op == "TIME_SLEEP":
                 emit(f"  call void @mg_time_sleep(i64 {pop(d - 1)})")
-            elif op == "NET_CONNECT":
-                port = pop(depth)
-                host = pop(depth)
-                v = tmp()
-                emit(f" {v} = call i64 @mg_net_connect(i64 {host}, i64 {port})")
-                push(depth, v)
-            elif op == "NET_LISTEN":
-                port = pop(depth)
-                v = tmp()
-                emit(f" {v} = call i64 @mg_net_listen(i64 {port})")
-                push(depth, v)
-            elif op == "NET_ACCEPT":
-                sock = pop(depth)
-                v = tmp()
-                emit(f" {v} = call i64 @mg_net_accept(i64 {sock})")
-                push(depth, v)
-            elif op == "NET_SEND":
-                data = pop(depth)
-                sock = pop(depth)
-                v = tmp()
-                emit(f" {v} = call i64 @mg_net_send(i64 {sock}, i64 {data})")
-                push(depth, v)
-            elif op == "NET_RECV":
-                max_len = pop(depth)
-                sock = pop(depth)
-                v = tmp()
-                emit(f" {v} = call i64 @mg_net_recv(i64 {sock}, i64 {max_len})")
-                push(depth, v)
-            elif op == "NET_CLOSE":
-                sock = pop(depth)
-                emit(f" call void @mg_net_close(i64 {sock})")
-            elif op == "CRYPTO_SHA256":
-                data = pop(depth)
-                v = tmp()
-                emit(f" {v} = call i64 @mg_crypto_sha256(i64 {data})")
-                push(depth, v)
-            elif op == "CRYPTO_MD5":
-                data = pop(depth)
-                v = tmp()
-                emit(f" {v} = call i64 @mg_crypto_md5(i64 {data})")
-                push(depth, v)
-            elif op == "CRYPTO_RANDOM":
-                n = pop(depth)
-                v = tmp()
-                emit(f" {v} = call i64 @mg_crypto_random_bytes(i64 {n})")
-                push(depth, v)
         emit("}")
         return f"; {function.name}\n" + "\n".join(L)
 
@@ -599,16 +600,18 @@ def link(ir, output, opt=3, keep_ir=None):
     with tempfile.TemporaryDirectory() as work:
         object_file = Path(work) / "program.o"
         object_file.write_bytes(obj)
-        command = [
-            "cc", "-O2", "-o", str(output),
-            str(object_file),
-            str(RUNTIME / "mgrt.c"),
-            str(RUNTIME / "raylib_wrap.c"),
-            str(RUNTIME / "extra_wrap.c"),
-            str(RUNTIME / "net.c"),
-            str(RUNTIME / "crypto.c"),
-            "-lraylib", "-lm", "-ldl", "-lpthread", "-lGL", "-lX11",
-        ]
+        # only link what the program calls, so e.g. a hello world needs neither raylib nor OpenSSL
+        uses = lambda prefix: re.search(rf"call [^\n]*@{prefix}", ir) is not None
+        sources = ["mgrt.c", "extra_wrap.c", "net.c", "sys.c"]
+        libs = ["-lm", "-ldl", "-lpthread"]
+        if uses("mg_rl_"):
+            sources.append("raylib_wrap.c")
+            libs = ["-lraylib", "-lGL", "-lX11"] + libs
+        if uses("mg_crypto_"):
+            sources.append("crypto.c")
+            libs.insert(0, "-lcrypto")
+        command = ["cc", "-O2", "-Wno-deprecated-declarations", "-o", str(output), str(object_file),
+                   *[str(RUNTIME / name) for name in sources], *libs]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
             sys.exit(f"error: linking failed\n{result.stderr}")

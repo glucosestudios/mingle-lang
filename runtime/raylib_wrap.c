@@ -51,3 +51,8 @@ word mg_rl_is_key_pressed(word key) {
 word mg_rl_is_key_down(word key) {
     return IsKeyDown((int)key) ? 1 : 0;
 }
+
+word mg_rl_mouse_x(void) { return GetMouseX(); }
+word mg_rl_mouse_y(void) { return GetMouseY(); }
+word mg_rl_mouse_down(word button) { return IsMouseButtonDown((int)button) ? 1 : 0; }
+word mg_rl_mouse_pressed(word button) { return IsMouseButtonPressed((int)button) ? 1 : 0; }

@@ -57,6 +57,15 @@ types.function types.cast = core.compiler.intrinsic((types.string x, core.compil
     core.compiler.emit("STR_TO_INT");
 });
 
+types.function types.cast = core.compiler.intrinsic((types.bool x, core.compiler.typeOf(types.string) target), types.string, {
+    core.compiler.emit("BOOL_TO_STR");
+});
+
+# Graceful version of types.cast(text, types.int): (value, ok) instead of a runtime error.
+types.function types.tryCast = core.compiler.intrinsic((types.string x, core.compiler.typeOf(types.int) target), types.tuple(types.int, types.bool), {
+    core.compiler.emit("STR_TRY_TO_INT");
+});
+
 types.function types.length = core.compiler.intrinsic((types.string s), types.int, {
     core.compiler.emit("STR_LEN");
 });

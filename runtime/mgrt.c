@@ -272,6 +272,17 @@ static MgString *new_string(size_t length) {
     return s;
 }
 
+/* For the other runtime files: a new Mingle string of `length` bytes copied from
+ * `data` (zero-filled when data is NULL). Always NUL terminated, GC-atomic. */
+word mg_new_string(const char *data, word length) {
+    if (length <= 0) return (word)&empty_string;
+    if ((uint64_t)length > MAX_STRING) trap("string too long", 0);
+    MgString *s = new_string((size_t)length);
+    if (data) memcpy(s->data, data, (size_t)length);
+    else memset(s->data, 0, (size_t)length);
+    return (word)s;
+}
+
 word mg_concat(word a, word b) {
     MgString *x = (MgString *)a, *y = (MgString *)b;
     if ((uint64_t)x->length + (uint64_t)y->length > MAX_STRING) trap("string too long", 0);
@@ -312,22 +323,59 @@ word mg_int_to_str(word n) {
     return (word)s;
 }
 
-word mg_str_to_int(word text) {
-    MgString *s = (MgString *)text;
+/* For the other runtime files: a (a, b) tuple, laid out like any Mingle tuple. */
+word mg_new_pair(word a, word b) {
+    word *tuple = (word *)allocate(2 * sizeof(word), 0);
+    tuple[0] = a;
+    tuple[1] = b;
+    return (word)tuple;
+}
+
+/* ---------- process ---------- */
+int mg_argc;          /* the program's own arguments, without the program name */
+char **mg_argv;
+
+void mg_exit(word code) {
+    flush_out();
+    _exit((int)code);
+}
+
+/* bool -> "true" / "false": static strings, so nothing is allocated */
+static struct { word length; char data[8]; } true_string = {4, "true"}, false_string = {5, "false"};
+
+word mg_bool_to_str(word value) {
+    return value ? (word)&true_string : (word)&false_string;
+}
+
+/* Parses a decimal int; returns 0 (and leaves *out alone) if text is not one. */
+static int parse_int(const MgString *s, word *out) {
     const char *p = s->data, *end = s->data + s->length;
     int negative = p < end && *p == '-';
     if (negative) p++;
-    if (p == end) goto bad;
+    if (p == end) return 0;
     uint64_t value = 0, limit = negative ? (uint64_t)1 << 63 : ((uint64_t)1 << 63) - 1;
     for (; p < end; p++) {
-        if (*p < '0' || *p > '9') goto bad;
+        if (*p < '0' || *p > '9') return 0;
         unsigned digit = (unsigned)(*p - '0');
-        if (value > (limit - digit) / 10) goto bad;
+        if (value > (limit - digit) / 10) return 0;
         value = value * 10 + digit;
     }
-    return negative ? (word)(0 - value) : (word)value;
-bad:
-    trap("not an int: ", s->data);
+    *out = negative ? (word)(0 - value) : (word)value;
+    return 1;
+}
+
+word mg_str_to_int(word text) {
+    MgString *s = (MgString *)text;
+    word value;
+    if (!parse_int(s, &value)) trap("not an int: ", s->data);
+    return value;
+}
+
+/* Graceful version: a (value, ok) tuple, like mg_read_line. value is 0 when ok is false. */
+word mg_str_try_to_int(word text) {
+    word value = 0;
+    int ok = parse_int((MgString *)text, &value);
+    return mg_new_pair(ok ? value : 0, ok);
 }
 
 /* ---------- arrays ---------- */
@@ -396,7 +444,9 @@ static void program_main(void) {
     _exit(0);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    mg_argc = argc > 0 ? argc - 1 : 0;
+    mg_argv = argv + (argc > 0 ? 1 : 0);
     for (int i = 0; i < 256; i++) { single[i].length = 1; single[i].data[0] = (char)i; }
     static char buffer[1 << 16];
     setvbuf(stdout, buffer, _IOFBF, sizeof buffer);

@@ -52,7 +52,7 @@ types.function std.entry = main;
 | `types.tuple(A, B, ...)` | fixed group of values |
 | `types.function((A, B), R)` | function taking A and B, returning R |
 
-There are no floats, arrays, structs or implicit conversions.
+There are no floats, structs or implicit conversions. Arrays exist but hold only ints (see the library table below).
 
 Plain `types.function name = ...` infers the signature in a declaration. Inputs must use the full form, for example `types.function((types.int), types.int) f`.
 
@@ -162,6 +162,8 @@ Import with `use(":/std");`, `use(":/io");` and `use(":/types");`.
 | `io.readLn()` | string; `"quit"` at end of input |
 | `types.cast(intValue, types.string)` | string |
 | `types.cast(text, types.int)` | int; runtime error if invalid or too large |
+| `types.cast(boolValue, types.string)` | `"true"` or `"false"` |
+| `types.tryCast(text, types.int)` | `(value, ok)` tuple; `ok` is false (and `value` 0) if invalid or too large, no runtime error |
 | `types.length(s)` | length in bytes |
 | `types.charAt(s, i)` | one byte as a string, or `""` if out of range |
 | `types.slice(s, start, end)` | substring, excluding `end` |
@@ -205,4 +207,58 @@ Compile errors name the file and line. Runtime errors start with `mingle:` and e
 ## Known limits
 
 - Self-referencing local functions are collected by the GC (no leaks).
-- `:/current`, `core.vm.fetch`, software interrupts and arrays are design ideas that are not implemented.
+- `:/current`, `core.vm.fetch` and software interrupts are design ideas that are not implemented.
+- No floats, structs, arrays of non-ints, TLS/HTTPS, threads or multi-client servers.
+
+## Graceful error handling
+
+Mingle has no exceptions. Operations that can fail at run time have a `try` twin that
+returns a `(value, ok)` tuple (or just a bool) instead of stopping the program, the same
+convention as `io.readLineRaw`:
+
+| Function | Result |
+| --- | --- |
+| `types.tryCast(text, types.int)` | `(int, bool)` |
+| `json.tryParseInt(text)` | `(int, bool)` |
+| `array.tryGet(arr, i)` | `(int, bool)`; `ok` is false if `i` is out of range |
+| `array.trySet(arr, i, v)` | bool: whether the write happened |
+| `math.tryDiv(a, b)` | `(int, bool)`; `ok` is false for a zero divisor or `minInt / -1` |
+
+```
+types.tuple(types.int, types.bool) r = types.tryCast(input, types.int);
+std.if(r[1], { io.printLn("got " + types.cast(r[0], types.string)); }, { io.printLn("not a number"); });
+```
+
+The plain versions (`types.cast`, `arr[i]`, `/`) still stop the program with a `mingle:` error.
+Networking never stops the program: `net.*` calls give `-1` on failure and `net.recv` gives `""`.
+
+## More libraries
+
+Import each with `use(":/name");`.
+
+| Function | Result |
+| --- | --- |
+| `array.create(n)` | array of `n` zeros. Elements are ints only; at most 4,194,304 |
+| `array.length(a)`, `array.get(a, i)`, `array.set(a, i, v)` | length / element / void. `a[i]` also works. Out-of-range is a runtime error |
+| `os.exit(code)` | stops the whole program at once, from anywhere (`std.quit()` only leaves the nearest block) |
+| `os.argCount()` | number of command-line arguments (the program name is not counted) |
+| `os.arg(i)` | `(string, bool)`: argument `i` counting from 0 |
+| `os.env(name)` | `(string, bool)`: environment variable, `ok` false if unset |
+| `fs.read(path)` | `(string, bool)`: whole file, binary safe, up to 64 MB |
+| `fs.write(path, data)`, `fs.append(path, data)` | bool: whether it worked |
+| `fs.exists(path)`, `fs.remove(path)` | bool |
+| `net.connect(host, port)` | socket handle, or `-1`. IPv4 and IPv6 |
+| `net.listen(port)` | server socket, or `-1`. Accepts IPv6 and IPv4 clients where IPv6 exists |
+| `net.accept(server)` | client socket, or `-1` |
+| `net.send(sock, data)` | bytes sent, or `-1` |
+| `net.recv(sock, max)` | up to `max` bytes. `""` at end of stream, on error or after a timeout |
+| `net.setTimeout(sock, ms)` | bool: limit how long `recv`/`send` may block (0 = no limit) |
+| `net.close(sock)` | void |
+| `crypto.sha256(s)`, `crypto.md5(s)` | lowercase hex string |
+| `crypto.randomBytes(n)` | string of `n` random bytes (`""` if `n <= 0`) |
+| `json.stringifyInt/Bool/String/Null`, `json.parseInt/Bool/Null` | JSON text for a value / value from JSON text |
+| `util.assert(cond, msg)`, `util.assertEq(a, b, msg)` | print `assert failed: ...` and exit with code 1 when false |
+| `raylib.mouseX()`, `raylib.mouseY()` | mouse position in pixels |
+| `raylib.isMouseDown(b)`, `raylib.isMousePressed(b)` | bool. Buttons: `raylib.mouseLeft()`, `mouseRight()`, `mouseMiddle()` |
+
+Not available yet: floats, structs, arrays of anything but ints, TLS/HTTPS, threads and multi-client servers.

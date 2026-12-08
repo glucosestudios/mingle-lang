@@ -134,3 +134,27 @@ types.int raylib.keyA      = 65;
 types.int raylib.keyW      = 87;
 types.int raylib.keyS      = 83;
 types.int raylib.keyD      = 68;
+
+# ---------- mouse ----------
+
+# Pixel position of the mouse inside the window.
+types.function raylib.mouseX = core.compiler.intrinsic((), types.int, {
+    core.compiler.emit("RL_MOUSE_X");
+});
+
+types.function raylib.mouseY = core.compiler.intrinsic((), types.int, {
+    core.compiler.emit("RL_MOUSE_Y");
+});
+
+# Is the button held down / was it pressed this frame. Buttons: raylib.mouseLeft(), mouseRight(), mouseMiddle().
+types.function raylib.isMouseDown = core.compiler.intrinsic((types.int button), types.bool, {
+    core.compiler.emit("RL_MOUSE_DOWN");
+});
+
+types.function raylib.isMousePressed = core.compiler.intrinsic((types.int button), types.bool, {
+    core.compiler.emit("RL_MOUSE_PRESSED");
+});
+
+types.function raylib.mouseLeft = std.function((), types.int, { return(0); });
+types.function raylib.mouseRight = std.function((), types.int, { return(1); });
+types.function raylib.mouseMiddle = std.function((), types.int, { return(2); });

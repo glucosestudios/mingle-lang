@@ -19,7 +19,9 @@ types.function json.stringifyString = std.function((types.string s), types.strin
         result = result + std.if(c == "\"", { return("\\\""); }, {
             return(std.if(c == "\\", { return("\\\\"); }, {
                 return(std.if(c == "\n", { return("\\n"); }, {
-                    return(std.if(c == "\t", { return("\\t"); }, { return(c); }));
+                    return(std.if(c == "\r", { return("\\r"); }, {
+                        return(std.if(c == "\t", { return("\\t"); }, { return(c); }));
+                    }));
                 }));
             }));
         });
@@ -43,4 +45,9 @@ types.function json.parseBool = std.function((types.string s), types.bool, {
 
 types.function json.parseNull = std.function((types.string s), types.bool, {
     return(s == "null");
+});
+
+# Graceful version of json.parseInt: (value, ok).
+types.function json.tryParseInt = std.function((types.string s), types.tuple(types.int, types.bool), {
+    return(types.tryCast(s, types.int));
 });

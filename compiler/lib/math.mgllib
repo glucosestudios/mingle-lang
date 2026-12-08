@@ -37,3 +37,12 @@ types.function math.sign = std.function((types.int x), types.int, {
         return(std.if(x > 0, { return(1); }, { return(0); }));
     }));
 });
+
+# Graceful division: (quotient, ok). ok is false for a zero divisor or for the one overflowing case.
+types.function math.tryDiv = std.function((types.int a, types.int b), types.tuple(types.int, types.bool), {
+    return(std.if(b == 0 || (b == -1 && a == (-9223372036854775807 - 1)), {
+        return(types.tuple(0, false));
+    }, {
+        return(types.tuple(a / b, true));
+    }));
+});

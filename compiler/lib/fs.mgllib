@@ -1,0 +1,27 @@
+use(":/core/compiler");
+use(":/std");
+use(":/types");
+
+# Whole file as a string: (contents, ok). Binary safe; files over 64 MB fail.
+types.function fs.read = core.compiler.intrinsic((types.string path), types.tuple(types.string, types.bool), {
+    core.compiler.emit("FS_READ");
+});
+
+# Create or overwrite a file. Returns whether it worked.
+types.function fs.write = core.compiler.intrinsic((types.string path, types.string data), types.bool, {
+    core.compiler.emit("FS_WRITE");
+});
+
+# Add to the end of a file (created if missing). Returns whether it worked.
+types.function fs.append = core.compiler.intrinsic((types.string path, types.string data), types.bool, {
+    core.compiler.emit("FS_APPEND");
+});
+
+types.function fs.exists = core.compiler.intrinsic((types.string path), types.bool, {
+    core.compiler.emit("FS_EXISTS");
+});
+
+# Delete a file. Returns whether it worked.
+types.function fs.remove = core.compiler.intrinsic((types.string path), types.bool, {
+    core.compiler.emit("FS_REMOVE");
+});
