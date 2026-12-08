@@ -1,55 +1,39 @@
 #!/usr/bin/env python3
-import argparse
-import sys
+import argparse, sys
 from pathlib import Path
-
 from compiler import Compiler
 from loader import Program
-from diagnostics import DiagnosticCollector, DiagnosticError, render_terminal, render_json, explain_code
+from diagnostics import Collector, DiagnosticError, render
 
 def main():
-    cli = argparse.ArgumentParser(description="Compile Mingle to a native executable")
-    cli.add_argument("source", type=Path, nargs='?')
-    cli.add_argument("-o", "--output", type=Path)
-    cli.add_argument("--lib", type=Path, default=Path(__file__).resolve().parent / "lib")
-    cli.add_argument("-O", "--opt", type=int, default=3, choices=range(4), help="LLVM optimisation level")
-    cli.add_argument("--emit-llvm", type=Path, metavar="FILE", help="also write the optimised IR")
-    cli.add_argument("-e", "--explain", metavar="CODE", help="explain a diagnostic code")
-    cli.add_argument("--error-format", choices=["text", "json"], default="text", help="output format for diagnostics")
-    options = cli.parse_args()
+    p = argparse.ArgumentParser()
+    p.add_argument("source", type=Path, nargs='?')
+    p.add_argument("-e", "--explain", metavar="CODE")
+    p.add_argument("--error-format", choices=["text", "json"], default="text")
+    args = p.parse_args()
 
-    if options.explain:
-        print(explain_code(options.explain))
+    if args.explain:
+        from diagnostics import get_info
+        info = get_info(args.explain)
+        print(f"{args.explain}: {info['title']}\n{info['message']}\nHelp: {info['help']}")
         return
 
-    if not options.source:
-        sys.exit("error: missing source file")
-    if options.source.suffix != ".mgl":
-        sys.exit("error: the source must be a .mgl file")
-        
-    collector = DiagnosticCollector()
+    if not args.source: sys.exit("No source file")
+    
+    coll = Collector()
     try:
-        program = Program(options.lib, collector)
-        program.load(options.source)
-        compiler = Compiler(program, collector)
-        entry = compiler.compile()
-    except DiagnosticError as error:
-        sources = {str(p): p.read_text() for p in program.loaded}
-        if options.error_format == "json":
-            print(render_json(error.diagnostics))
-        else:
-            print(render_terminal(error.diagnostics, sources), file=sys.stderr)
+        prog = Program(Path(__file__).parent / "lib", coll)
+        prog.load(args.source)
+        comp = Compiler(prog, coll)
+        entry = comp.compile()
+    except DiagnosticError as e:
+        sources = {str(k): k.read_text() for k in prog.loaded}
+        print(render(e.diagnostics, sources, args.error_format == "json"), file=sys.stderr)
         sys.exit(1)
-    except RecursionError:
-        sys.exit("error: the source is nested too deeply")
-        
+
     import native
-    output = options.output or options.source.with_suffix("")
-    try:
-        ir = native.generate_ir(entry, compiler.constants, compiler.functions)
-        native.link(ir, output, options.opt, options.emit_llvm)
-    except Exception as error:
-        sys.exit(f"error: native compilation failed: {error}")
+    ir = native.generate_ir(entry, comp.constants, comp.functions)
+    native.link(ir, args.source.with_suffix(""))
 
 if __name__ == "__main__":
     main()

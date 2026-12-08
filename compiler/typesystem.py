@@ -1,4 +1,3 @@
-"""Type values: 'int' 'string' 'bool' 'void' 'never', or a tuple tagged tuple/fn/gen."""
 from diagnostics import DiagnosticError, Span
 
 def show(t):
@@ -38,15 +37,13 @@ def unify(want, got, generics):
     return None if result is None else ("fn", tuple(parts), result)
 
 def fail_type(node, message, code, collector, **kwargs):
-    span = Span(file=node.file, start_line=node.start_line, start_col=node.start_col, 
-                end_line=node.end_line, end_col=node.end_col)
-    collector.error(code, span=span, message=message, **kwargs)
-    raise DiagnosticError(collector.diagnostics)
+    span = Span(file=node.file, start_line=node.line, start_col=node.col)
+    collector.add(code, msg=message, span=span, **kwargs)
+    raise DiagnosticError(collector.diags)
 
 def parse_type(node, collector=None):
     if node.kind == "name":
-        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.array",
-                          "types.float", "types.threadHandle", "types.mutex"):
+        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.array", "types.float", "types.threadHandle", "types.mutex"):
             return node.value[6:]
     elif node.kind == "call" and node.items[0].kind == "name":
         name, args = node.items[0].value, node.items[1:]
@@ -61,17 +58,10 @@ def parse_type(node, collector=None):
         if name == "core.compiler.generic":
             return ("gen", args[0].value)
     
-    # Show what we actually got
-    type_repr = f"{node.kind}"
-    if node.kind == "name":
-        type_repr = f"name({node.value})"
-    elif node.kind == "call" and node.items:
-        type_repr = f"call({node.items[0].value if node.items[0].kind == 'name' else '?'})"
-    
     if collector:
-        fail_type(node, f"Not a supported type: {type_repr}. Function parameters need types.function((inputs), output)", "E0023", collector)
+        fail_type(node, "not a supported type", "E0023", collector)
     else:
-        raise Exception(f"{node.file}:{getattr(node, 'start_line', 0)}: not a supported type: {type_repr}")
+        raise Exception(f"{node.file}:{node.line}: not a supported type")
     return "void"
 
 def signature(inputs, output, collector=None):
@@ -80,9 +70,9 @@ def signature(inputs, output, collector=None):
     for item in items:
         if item.kind != "param":
             if collector:
-                fail_type(item, "Parameters are written 'type name'", "E0022", collector)
+                fail_type(item, "parameters are written 'type name'", "E0001", collector)
             else:
-                raise Exception(f"{item.file}:{getattr(item, 'start_line', 0)}: parameters are written 'type name'")
+                raise Exception(f"{item.file}:{item.line}: parameters are written 'type name'")
         kind = item.items[0]
         if kind.kind == "call" and kind.items[0].value == "core.compiler.typeOf":
             params.append((item.value, ("typeof", parse_type(kind.items[1], collector))))

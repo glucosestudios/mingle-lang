@@ -1,5 +1,4 @@
 import re
-import sys
 from dataclasses import dataclass
 
 SPEC = [
@@ -25,17 +24,13 @@ class Token:
 def tokenize(source):
     line, line_start = 1, 0
     for match in PATTERN.finditer(source):
-        kind, column = match.lastgroup, match.start() - line_start + 1
-        offset = match.start()
+        kind = match.lastgroup
+        col = match.start() - line_start + 1
         if kind == "NEWLINE":
-            line, line_start = line + 1, match.end()
+            line += 1
+            line_start = match.end()
         elif kind == "ERROR":
-            raise SyntaxError(f"{line}:{column}: unexpected {match.group()!r}")
+            raise SyntaxError(f"{line}:{col}: unexpected {match.group()!r}")
         elif kind not in ("SPACE", "COMMENT"):
-            yield Token(kind, match.group(), line, column, offset)
+            yield Token(kind, match.group(), line, col, match.start())
     yield Token("EOF", "", line, len(source) - line_start + 1, len(source))
-
-if __name__ == "__main__":
-    with open(sys.argv[1]) as file:
-        for token in tokenize(file.read()):
-            print(token)

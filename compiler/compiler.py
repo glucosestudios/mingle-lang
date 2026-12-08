@@ -1,15 +1,14 @@
 from parser import Node, DiagnosticError
 from typesystem import parse_type, show, signature, unify
-from diagnostics import DiagnosticCollector, Span
+from diagnostics import Collector, Span
 
 def fail(node, message, code="E0001", collector=None, **kwargs):
     if collector:
-        span = Span(file=node.file, start_line=node.start_line, start_col=node.start_col, 
-                    end_line=node.end_line, end_col=node.end_col)
-        collector.error(code, span=span, message=message, **kwargs)
-        raise DiagnosticError(collector.diagnostics)
+        span = Span(file=node.file, start_line=node.line, start_col=node.col)
+        collector.add(code, msg=message, span=span, **kwargs)
+        raise DiagnosticError(collector.diags)
     else:
-        raise Exception(f"{node.file}:{node.start_line}: {message}")
+        raise Exception(f"{node.file}:{node.line}: {message}")
 
 class Function:
     def __init__(self, name, args=0, captures=0):
@@ -54,7 +53,7 @@ def callee(node):
         return node.items[0].value
 
 class Compiler:
-    def __init__(self, program, collector: DiagnosticCollector):
+    def __init__(self, program, collector: Collector):
         self.program = program
         self.collector = collector
         self.constants, self.functions = [], []
@@ -63,14 +62,14 @@ class Compiler:
     def compile(self):
         entry = self.program.globals.get("std.entry")
         if not entry:
-            self.collector.error("E0010", message="No entry point found.")
+            self.collector.add("E0010", span=Span(file="", start_line=0, start_col=0))
             self.collector.raise_if_errors()
 
         for name in self.program.user:
             if name != "std.entry":
                 node = self.program.globals[name][0]
                 if callee(node.items[1]) != "std.function":
-                    fail(node, "Top-level values must be std.function(...)", "E0030", self.collector)
+                    fail(node, "Top-level values must be std.function(...)", "E0008", self.collector)
                 self.global_function(name)
 
         decl = entry[-1]
@@ -82,10 +81,10 @@ class Compiler:
             params, output, body = self.function_parts(rhs)
             index, type_ = self.new_function("<entry>", params, output, body, [], True)
         else:
-            fail(rhs, "std.entry must be a function name or a std.function(...) expression", "E0029", self.collector)
+            fail(rhs, "std.entry must be a function name or std.function(...)", "E0008", self.collector)
 
         if type_[1]:
-            fail(rhs, "The entry function cannot take inputs.", "E0028", self.collector)
+            fail(rhs, "Entry function cannot take inputs.", "E0008", self.collector)
 
         while self.queue:
             self.queue.pop(0)()
@@ -133,7 +132,7 @@ class Compiler:
             context.blocks.append(block)
             if self.statements(context, body.items):
                 if unify(block.want, "void", {}) is None:
-                    fail(body, f"'{name}' must return {show(block.want)}", "E0021", self.collector, expected=show(block.want))
+                    fail(body, f"'{name}' must return {show(block.want)}", "E0004", self.collector, expected=show(block.want), found="void")
                 block.want = block.want or "void"
                 function.emit("PUSH_VOID")
                 function.emit("RET")
@@ -182,13 +181,13 @@ class Compiler:
                 self.expect(context, value_node, obj_type[1])
                 f.emit("ARR_SET")
             else:
-                fail(node, "only arrays support element assignment", "E0014", self.collector)
+                fail(node, "only arrays support element assignment", "E0006", self.collector)
         else:
             type_ = self.expression(context, node.items[0], statement=True)
             if type_ == "never":
                 return False
             if type_ != "void":
-                fail(node, "This expression produces a '{type}', but its value is ignored.", "E0007", self.collector, type=show(type_))
+                fail(node, f"the {show(type_)} value is ignored", "E0007", self.collector, type=show(type_))
             f.emit("POP")
         return True
 
@@ -206,7 +205,7 @@ class Compiler:
                 params, output, _ = self.function_parts(value)
                 declared = ("fn", tuple(t for _, t in params), output)
             if declared is None:
-                fail(node, "This declaration requires an explicit function type.", "E0003", self.collector)
+                fail(node, "write the full types.function((inputs), output) type here", "E0003", self.collector)
             slot = context.declare(name, declared, True)
             f.emit("NEW_CELL", slot)
             self.expect(context, value, declared)
@@ -222,7 +221,7 @@ class Compiler:
         got = self.expression(context, node, want)
         result = unify(want, got, {})
         if result is None:
-            fail(node, "Expected '{expected}', found '{found}'.", "E0004", self.collector, expected=show(want), found=show(got))
+            fail(node, f"expected {show(want)}, got {show(got)}", "E0004", self.collector, expected=show(want), found=show(got))
         if got == "never":
             fail(node, "this never produces a value", "E0004", self.collector)
         return result
@@ -242,7 +241,7 @@ class Compiler:
         f = context.function
         if node.kind == "int":
             if node.value >= 2 ** 63:
-                fail(node, "Number is too large.", "E0017", self.collector)
+                fail(node, "number is too large", "E0001", self.collector)
             return self.constant(context, node.value)
         if node.kind == "str":
             return self.constant(context, node.value)
@@ -251,40 +250,40 @@ class Compiler:
         if node.kind == "block":
             fn = want if isinstance(want, tuple) and want[0] == "fn" else ("fn", (), None)
             if fn[1]:
-                fail(node, "A bare block takes no inputs; use std.function.", "E0016", self.collector)
+                fail(node, "a bare block takes no inputs; use std.function", "E0001", self.collector)
             return self.closure(context, [], fn[2], node)
         if node.kind == "index":
             obj_type = self.expression(context, node.items[0])
             index = node.items[1]
             if isinstance(obj_type, str):
                 if obj_type != "array":
-                    fail(node, "Only tuples and arrays can be indexed.", "E0014", self.collector)
+                    fail(node, "only tuples and arrays can be indexed", "E0001", self.collector)
                 self.expect(context, index, "int")
                 f.emit("ARR_GET")
                 return "int"
             if obj_type[0] == "tuple":
                 if index.kind != "int" or index.value >= len(obj_type[1]):
-                    fail(node, "A tuple index must be a constant that is in range.", "E0013", self.collector)
+                    fail(node, "a tuple index must be a constant that is in range", "E0001", self.collector)
                 f.emit("GET", index.value)
                 return obj_type[1][index.value]
             if obj_type[0] == "array":
                 self.expect(context, index, "int")
                 f.emit("ARR_GET")
                 return obj_type[1]
-            fail(node, "Only tuples and arrays can be indexed.", "E0014", self.collector)
+            fail(node, "only tuples and arrays can be indexed", "E0001", self.collector)
         if node.kind == "unary" and node.value == "-" and node.items[0].kind == "int":
             if node.items[0].value > 2 ** 63:
-                fail(node, "Number is too large.", "E0017", self.collector)
+                fail(node, "number is too large", "E0001", self.collector)
             return self.constant(context, -node.items[0].value)
         if node.kind in ("binary", "unary"):
             options = [o for o in self.program.operators.get(node.value, [])
-                       if len(signature(o.items[1], o.items[2])[0]) == len(node.items)]
+                       if len(signature(o.items[1], o.items[2], self.collector)[0]) == len(node.items)]
             if not options:
-                fail(node, f"Unknown operator '{node.value}'.", "E0012", self.collector, operator=node.value)
+                fail(node, f"unknown operator '{node.value}'", "E0001", self.collector)
             return self.apply(context, node, node.value, options, node.items, statement)
         if node.kind == "call":
             return self.call(context, node, want, statement)
-        fail(node, "This is not a value.", "E0001", self.collector)
+        fail(node, "this is not a value", "E0001", self.collector)
 
     def name(self, context, node):
         f, name = context.function, node.value
@@ -295,10 +294,10 @@ class Compiler:
                 f.emit("CELL_GET")
             return local[1]
         if context.user and name.startswith("core."):
-            fail(node, ".mgl files cannot access core.", "E0011", self.collector)
+            fail(node, ".mgl files cannot access core", "E0002", self.collector, name=name)
         decls = self.program.globals.get(name)
         if not decls:
-            fail(node, "The name '{name}' has not been declared or imported in this scope.", "E0002", self.collector, name=name)
+            fail(node, f"unknown name '{name}'", "E0002", self.collector, name=name)
         value = decls[0].items[1]
         if callee(value) == "std.function":
             index, type_ = self.global_function(name, node)
@@ -307,7 +306,7 @@ class Compiler:
         if callee(value) == "core.compiler.intrinsic" and len(value.items) == 4 \
                 and decls[0].items[0].value != "types.function":
             return self.expand(context, node, value, ())
-        fail(node, "'{name}' cannot be used as a value.", "E0015", self.collector, name=name)
+        fail(node, f"'{name}' cannot be used as a value", "E0002", self.collector, name=name)
 
     def closure(self, context, params, output, body):
         f, own = context.function, {p for p, _ in params}
@@ -329,13 +328,13 @@ class Compiler:
         if name == "types.tuple":
             wanted = want[1] if isinstance(want, tuple) and want[0] == "tuple" else [None] * len(args)
             if len(wanted) != len(args):
-                fail(node, "Wrong number of tuple values.", "E0005", self.collector, expected=len(wanted), found=len(args))
+                fail(node, "wrong number of tuple values", "E0005", self.collector, expected=len(wanted), found=len(args))
             parts = tuple(self.expect(context, a, w) for a, w in zip(args, wanted))
             f.emit("MAKE_TUPLE", len(args))
             return ("tuple", parts)
         if name and not context.lookup(name):
             if context.user and name.startswith("core."):
-                fail(node, ".mgl files cannot access core.", "E0011", self.collector)
+                fail(node, ".mgl files cannot access core", "E0002", self.collector, name=name)
             decls = self.program.globals.get(name, [])
             options = [d.items[1] for d in decls
                        if callee(d.items[1]) in ("core.compiler.intrinsic", "core.compiler.macro")]
@@ -346,9 +345,9 @@ class Compiler:
 
     def finish_call(self, context, node, type_, args):
         if isinstance(type_, str) or type_[0] != "fn":
-            fail(node, f"Cannot call a {show(type_)}.", "E0005", self.collector)
+            fail(node, f"cannot call a {show(type_)}", "E0005", self.collector)
         if len(args) != len(type_[1]):
-            fail(node, "Expected {expected} inputs, got {found}.", "E0005", self.collector, expected=len(type_[1]), found=len(args))
+            fail(node, f"expected {len(type_[1])} inputs, got {len(args)}", "E0005", self.collector, expected=len(type_[1]), found=len(args))
         for arg, param in zip(args, type_[1]):
             self.expect(context, arg, param)
         index = context.function.emit("CALL", len(args))
@@ -365,10 +364,10 @@ class Compiler:
             return self.finish_call(context, node, type_, args)
         signatures = [signature(o.items[1], o.items[2], self.collector) for o in options]
         if any(len(s[0]) != len(args) for s in signatures):
-            fail(node, f"Wrong number of inputs for '{name}'.", "E0005", self.collector, name=name)
+            fail(node, f"wrong number of inputs for '{name}'", "E0005", self.collector, name=name)
         if kind == "core.compiler.macro":
             if name in ("return", "std.quit") and not statement:
-                fail(node, f"{name}() must be a statement of its own.", "E0018", self.collector, name=name)
+                fail(node, f"{name}() must be a statement of its own", "E0001", self.collector)
             return self.expand(context, node, options[0], args)
         types = []
         for i, arg in enumerate(args):
@@ -384,13 +383,13 @@ class Compiler:
                    for (_, p), t in zip(params, types)):
                 self.emit_all(context, node, option)
                 return output
-        fail(node, "'{name}' does not accept ({types}).", "E0024", self.collector, name=name, types=", ".join(show(t[1] if t[0] == 'typeof' else t) for t in types))
+        fail(node, f"'{name}' does not accept ({', '.join(show(t[1] if t[0] == 'typeof' else t) for t in types)})", "E0005", self.collector, name=name)
 
     def emit_all(self, context, node, intrinsic):
         for statement in intrinsic.items[3].items:
             call = statement.items[0]
             if callee(call) != "core.compiler.emit":
-                fail(node, "An intrinsic may only contain core.compiler.emit.", "E0025", self.collector)
+                fail(node, "an intrinsic may only contain core.compiler.emit", "E0001", self.collector)
             context.function.emit(call.items[1].value, call.items[2].value if len(call.items) > 2 else 0)
 
     def expand(self, context, node, macro, args):
@@ -418,7 +417,7 @@ class Compiler:
                 self.exit_block(context, node, top)
                 exited = True
             else:
-                fail(node, f"Unsupported compiler operation {op}.", "E0019", self.collector, op=op)
+                fail(node, f"unsupported compiler operation {op}", "E0001", self.collector)
         for index, label in jumps:
             f.code[index][1] = labels[label]
         if exited:
@@ -447,7 +446,7 @@ class Compiler:
         else:
             got = self.expression(context, arg, known)
         if unify(result, got, generics) is None:
-            fail(arg, "This block gives '{expected}', but here it gives '{found}'.", "E0020", self.collector, expected=show(generics.get(result[1]) if result[0] == 'gen' else result), found=show(got))
+            fail(arg, f"expected {show(generics.get(result[1]) if result[0] == 'gen' else result)}, got {show(got)}", "E0004", self.collector, expected=show(generics.get(result[1]) if result[0] == 'gen' else result), found=show(got))
         return got
 
     def exit_block(self, context, node, type_):
@@ -455,7 +454,7 @@ class Compiler:
         if type_ != "never":
             result = unify(block.want, type_, {})
             if result is None:
-                fail(node, "This block gives '{expected}', but here it gives '{found}'.", "E0020", self.collector, expected=show(block.want), found=show(type_))
+                fail(node, f"this block gives {show(block.want)}, but here it gives {show(type_)}", "E0004", self.collector, expected=show(block.want), found=show(type_))
             block.want = result
         if block.inline:
             block.exits.append(context.function.emit("JUMP"))
