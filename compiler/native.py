@@ -152,11 +152,11 @@ def effect(op, arg, stack, functions):
         
     elif op == "NET_CLOSE":
         s.pop()  # 1 -> 0
-    elif op in ("NET_CONNECT", "NET_LISTEN", "NET_ACCEPT", "NET_RECV", 
-                "CRYPTO_SHA256", "CRYPTO_MD5", "CRYPTO_RANDOM"):
-        if op in ("NET_CONNECT", "NET_RECV"):
-            s.pop()
-        s.append(None)
+    elif op in ("NET_CONNECT", "NET_SEND", "NET_RECV"):
+        s.pop()
+        s[-1] = None  # 2 -> 1
+    elif op in ("NET_LISTEN", "NET_ACCEPT", "CRYPTO_SHA256", "CRYPTO_MD5", "CRYPTO_RANDOM"):
+        s[-1] = None  # 1 -> 1
 
     elif op not in ("NEW_CELL", "JUMP", "RET", "TAILCALL"):
         raise CompileError(f"native: unsupported instruction {op}")
@@ -526,6 +526,53 @@ class Emitter:
                 push(d, r)
             elif op == "TIME_SLEEP":
                 emit(f"  call void @mg_time_sleep(i64 {pop(d - 1)})")
+            
+            elif op == "NET_CONNECT":
+                arg1 = pop(depth)
+                arg2 = pop(depth)
+                v = tmp()
+                emit(f" {v} = call i64 @mg_net_connect(i64 {arg2}, i64 {arg1})")
+                push(depth, v)
+            elif op == "NET_LISTEN":
+                arg1 = pop(depth)
+                v = tmp()
+                emit(f" {v} = call i64 @mg_net_listen(i64 {arg1})")
+                push(depth, v)
+            elif op == "NET_ACCEPT":
+                arg1 = pop(depth)
+                v = tmp()
+                emit(f" {v} = call i64 @mg_net_accept(i64 {arg1})")
+                push(depth, v)
+            elif op == "NET_SEND":
+                arg1 = pop(depth)
+                arg2 = pop(depth)
+                v = tmp()
+                emit(f" {v} = call i64 @mg_net_send(i64 {arg2}, i64 {arg1})")
+                push(depth, v)
+            elif op == "NET_RECV":
+                arg1 = pop(depth)
+                arg2 = pop(depth)
+                v = tmp()
+                emit(f" {v} = call i64 @mg_net_recv(i64 {arg2}, i64 {arg1})")
+                push(depth, v)
+            elif op == "NET_CLOSE":
+                arg1 = pop(depth)
+                emit(f" call void @mg_net_close(i64 {arg1})")
+            elif op == "CRYPTO_SHA256":
+                arg1 = pop(depth)
+                v = tmp()
+                emit(f" {v} = call i64 @mg_crypto_sha256(i64 {arg1})")
+                push(depth, v)
+            elif op == "CRYPTO_MD5":
+                arg1 = pop(depth)
+                v = tmp()
+                emit(f" {v} = call i64 @mg_crypto_md5(i64 {arg1})")
+                push(depth, v)
+            elif op == "CRYPTO_RANDOM":
+                arg1 = pop(depth)
+                v = tmp()
+                emit(f" {v} = call i64 @mg_crypto_random_bytes(i64 {arg1})")
+                push(depth, v)
         emit("}")
         return f"; {function.name}\n" + "\n".join(L)
 

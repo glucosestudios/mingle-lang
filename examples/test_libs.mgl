@@ -16,14 +16,17 @@ types.function testCrypto = std.function((), types.void, {
 });
 
 types.function testJson = std.function((), types.void, {
-    types.tuple(types.int, types.int) val = json.int(42);
-    types.string s = json.stringify(val);
+    types.string intJson = json.stringifyInt(42);
     io.printLn("JSON int: ");
-    io.printLn(s);
+    io.printLn(intJson);
     
-    types.tuple(types.int, types.int) parsed = json.parse("123");
-    io.printLn("Parsed 123, tag: ");
-    io.printLn(types.cast(parsed[0], types.string));
+    types.string strJson = json.stringifyString("hello world");
+    io.printLn("JSON string: ");
+    io.printLn(strJson);
+    
+    types.int parsed = json.parseInt("123");
+    io.printLn("Parsed 123 as int: ");
+    io.printLn(types.cast(parsed, types.string));
 });
 
 types.function testNet = std.function((), types.void, {
@@ -31,10 +34,14 @@ types.function testNet = std.function((), types.void, {
     types.int sock = net.connect("example.com", 80);
     std.if(sock >= 0, {
         types.string req = "GET / HTTP/1.0\r\nHost: example.com\r\n\r\n";
-        net.send(sock, req);
-        types.string resp = net.recv(sock, 1024);
-        io.printLn("Received: ");
-        io.printLn(resp);
+        types.int sent = net.send(sock, req);
+        std.if(sent >= 0, {
+            types.string resp = net.recv(sock, 1024);
+            io.printLn("Received: ");
+            io.printLn(resp);
+        }, {
+            io.printLn("Send failed");
+        });
         net.close(sock);
     }, {
         io.printLn("Connection failed");

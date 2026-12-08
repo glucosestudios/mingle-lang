@@ -2,77 +2,45 @@ use(":/std");
 use(":/types");
 use(":/io");
 
-# JSON representation: tagged tuple (type_tag, value)
-# type_tag: 0=null, 1=bool, 2=int, 3=string, 4=array, 5=object
-# array: types.array of tagged values
-# object: types.array of (key, tagged_value) tuples
-
-types.function json.null = std.function((), types.tuple(types.int, types.int), {
-    return(types.tuple(0, 0));
+# Simple JSON stringify for primitive types
+types.function json.stringifyInt = std.function((types.int n), types.string, {
+    return(types.cast(n, types.string));
 });
 
-types.function json.bool = std.function((types.bool b), types.tuple(types.int, types.int), {
-    return(std.if(b, { return(types.tuple(1, 1)); }, { return(types.tuple(1, 0)); }));
+types.function json.stringifyBool = std.function((types.bool b), types.string, {
+    return(std.if(b, { return("true"); }, { return("false"); }));
 });
 
-types.function json.int = std.function((types.int n), types.tuple(types.int, types.int), {
-    return(types.tuple(2, n));
-});
-
-types.function json.string = std.function((types.string s), types.tuple(types.int, types.string), {
-    return(types.tuple(3, s));
-});
-
-# Stringify a JSON value
-types.function json.stringify = std.function((types.tuple(types.int, types.int) value), types.string, {
-    types.int tag = value[0];
-    return(std.if(tag == 0, { return("null"); }, {
-        return(std.if(tag == 1, { 
-            return(std.if(value[1] == 1, { return("true"); }, { return("false"); })); 
-        }, {
-            return(std.if(tag == 2, { 
-                return(types.cast(value[1], types.string)); 
-            }, {
-                return(std.if(tag == 3, {
-                    types.string s = value[1];
-                    types.string result = "\"";
-                    types.int i = 0;
-                    std.while({ return(i < types.length(s)); }, {
-                        types.string c = types.charAt(s, i);
-                        result = result + std.if(c == "\"", { return("\\\""); }, {
-                            return(std.if(c == "\\", { return("\\\\"); }, {
-                                return(std.if(c == "\n", { return("\\n"); }, {
-                                    return(std.if(c == "\t", { return("\\t"); }, { return(c); }));
-                                }));
-                            }));
-                        });
-                        i = i + 1;
-                    });
-                    return(result + "\"");
-                }, {
-                    return("/* array/object stringify not implemented */");
+types.function json.stringifyString = std.function((types.string s), types.string, {
+    types.string result = "\"";
+    types.int i = 0;
+    std.while({ return(i < types.length(s)); }, {
+        types.string c = types.charAt(s, i);
+        result = result + std.if(c == "\"", { return("\\\""); }, {
+            return(std.if(c == "\\", { return("\\\\"); }, {
+                return(std.if(c == "\n", { return("\\n"); }, {
+                    return(std.if(c == "\t", { return("\\t"); }, { return(c); }));
                 }));
             }));
-        }));
-    }));
+        });
+        i = i + 1;
+    });
+    return(result + "\"");
 });
 
-# Simple JSON parser (handles null, bool, int, string)
-types.function json.parse = std.function((types.string s), types.tuple(types.int, types.int), {
-    types.string trimmed = types.trim(s);
-    return(std.if(trimmed == "null", { return(json.null()); }, {
-        return(std.if(trimmed == "true", { return(json.bool(true)); }, {
-            return(std.if(trimmed == "false", { return(json.bool(false)); }, {
-                return(std.if(types.isInt(trimmed), { 
-                    return(json.int(types.cast(trimmed, types.int))); 
-                }, {
-                    return(std.if(types.length(trimmed) >= 2 && types.charAt(trimmed, 0) == "\"" && types.charAt(trimmed, types.length(trimmed) - 1) == "\"", {
-                        return(json.string(types.slice(trimmed, 1, types.length(trimmed) - 1)));
-                    }, {
-                        return(json.null());  # Fallback for unimplemented types
-                    }));
-                }));
-            }));
-        }));
-    }));
+types.function json.stringifyNull = std.function((), types.string, {
+    return("null");
+});
+
+# Simple JSON parse for primitive types (returns string representation)
+types.function json.parseInt = std.function((types.string s), types.int, {
+    return(types.cast(s, types.int));
+});
+
+types.function json.parseBool = std.function((types.string s), types.bool, {
+    return(s == "true");
+});
+
+types.function json.parseNull = std.function((types.string s), types.bool, {
+    return(s == "null");
 });
