@@ -513,19 +513,29 @@ class Compiler:
         else:
             context.function.emit("RET")
 
-    # ---------- optimisation ----------
     def tail_calls(self, function):
         """A CALL whose result goes straight to RET becomes TAILCALL."""
         code = function.code
         for start, (op, _) in enumerate(code):
             if op != "CALL":
                 continue
-            i = start + 1
+            stack, i = ["result"], start + 1
+            visited = set()
             while i < len(code):
+                if i in visited:
+                    break  # Prevent infinite loops from backward jumps (e.g., std.while)
+                visited.add(i)
                 next_op, arg = code[i]
                 if next_op == "JUMP":
                     i = arg
                     continue
-                if next_op == "RET":
-                    code[start][0] = "TAILCALL"
-                break
+                if next_op == "POP" and stack:
+                    stack.pop()
+                elif next_op == "PUSH_VOID":
+                    stack.append("void")
+                else:
+                    if next_op == "RET" and stack and (
+                            stack[-1] == "result" or start in function.void_calls):
+                        code[start][0] = "TAILCALL"
+                    break
+                i += 1

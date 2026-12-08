@@ -1,0 +1,229 @@
+use(":/core/compiler");
+use(":/std");
+use(":/types");
+use(":/io");
+use(":/os");
+use(":/net");
+
+# ============================================================================
+# Mingle Web Framework
+# A high-performance, functional web framework for Mingle.
+# ============================================================================
+
+# -----------------------------------------------------------------------------
+# Types (represented as tuples)
+# Request: (method, path, query, body)
+# Response: (status, headers, body)
+# -----------------------------------------------------------------------------
+
+types.function web.makeRequest = std.function((types.string method, types.string path, types.string query, types.string body), types.tuple(types.string, types.string, types.string, types.string), {
+    return(types.tuple(method, path, query, body));
+});
+
+types.function web.method = std.function((types.tuple(types.string, types.string, types.string, types.string) req), types.string, {
+    return(req[0]);
+});
+
+types.function web.path = std.function((types.tuple(types.string, types.string, types.string, types.string) req), types.string, {
+    return(req[1]);
+});
+
+types.function web.query = std.function((types.tuple(types.string, types.string, types.string, types.string) req), types.string, {
+    return(req[2]);
+});
+
+types.function web.bodyStr = std.function((types.tuple(types.string, types.string, types.string, types.string) req), types.string, {
+    return(req[3]);
+});
+
+types.function web.makeResponse = std.function((types.int status, types.string headers, types.string body), types.tuple(types.int, types.string, types.string), {
+    return(types.tuple(status, headers, body));
+});
+
+types.function web.status = std.function((types.tuple(types.int, types.string, types.string) res), types.int, {
+    return(res[0]);
+});
+
+types.function web.headers = std.function((types.tuple(types.int, types.string, types.string) res), types.string, {
+    return(res[1]);
+});
+
+types.function web.bodyRes = std.function((types.tuple(types.int, types.string, types.string) res), types.string, {
+    return(res[2]);
+});
+
+# -----------------------------------------------------------------------------
+# Response Helpers
+# -----------------------------------------------------------------------------
+
+types.function web.textResponse = std.function((types.int status, types.string body), types.tuple(types.int, types.string, types.string), {
+    return(web.makeResponse(status, "Content-Type: text/plain\r\n", body));
+});
+
+types.function web.jsonResponse = std.function((types.int status, types.string body), types.tuple(types.int, types.string, types.string), {
+    return(web.makeResponse(status, "Content-Type: application/json\r\n", body));
+});
+
+types.function web.htmlResponse = std.function((types.int status, types.string body), types.tuple(types.int, types.string, types.string), {
+    return(web.makeResponse(status, "Content-Type: text/html\r\n", body));
+});
+
+types.function web.redirectResponse = std.function((types.int status, types.string location), types.tuple(types.int, types.string, types.string), {
+    return(web.makeResponse(status, "Location: " + location + "\r\n", ""));
+});
+
+# -----------------------------------------------------------------------------
+# Request Parsing
+# -----------------------------------------------------------------------------
+
+types.function web.clean = std.function((types.string s), types.string, {
+    types.int len = types.length(s);
+    return(std.if(len > 0 && types.charAt(s, len - 1) == "\r", {
+        return(types.slice(s, 0, len - 1));
+    }, {
+        return(s);
+    }));
+});
+
+types.function web.parseRequest = std.function((types.string text), types.tuple(types.string, types.string, types.string, types.string), {
+    types.int firstLineEnd = types.indexOfAny(text, "\n", 0);
+    return(std.if(firstLineEnd == -1, {
+        return(web.makeRequest("GET", "/", "", ""));
+    }, {
+        types.string firstLine = web.clean(types.slice(text, 0, firstLineEnd));
+        types.int space1 = types.indexOfAny(firstLine, " ", 0);
+        return(std.if(space1 == -1, {
+            return(web.makeRequest("GET", "/", "", ""));
+        }, {
+            types.string method = web.clean(types.slice(firstLine, 0, space1));
+            types.int space2 = types.indexOfAny(firstLine, " ", space1 + 1);
+            return(std.if(space2 == -1, {
+                return(web.makeRequest(method, "/", "", ""));
+            }, {
+                types.string fullPath = web.clean(types.slice(firstLine, space1 + 1, space2));
+                types.int queryIdx = types.indexOfAny(fullPath, "?", 0);
+                return(std.if(queryIdx == -1, {
+                    return(web.makeRequest(method, fullPath, "", ""));
+                }, {
+                    types.string path = types.slice(fullPath, 0, queryIdx);
+                    types.string query = types.slice(fullPath, queryIdx + 1, types.length(fullPath));
+                    return(web.makeRequest(method, path, query, ""));
+                }));
+            }));
+        }));
+    }));
+});
+
+# -----------------------------------------------------------------------------
+# Response Formatting
+# -----------------------------------------------------------------------------
+
+types.function web.formatResponse = std.function((types.tuple(types.int, types.string, types.string) res), types.string, {
+    types.string statusText = std.if(web.status(res) == 200, { return("OK"); }, {
+        return(std.if(web.status(res) == 404, { return("Not Found"); }, {
+            return(std.if(web.status(res) == 302, { return("Found"); }, { return("Error"); }));
+        }));
+    });
+    types.string body = web.bodyRes(res);
+    types.string lenStr = types.cast(types.length(body), types.string);
+    return("HTTP/1.1 " + types.cast(web.status(res), types.string) + " " + statusText + "\r\n" +
+           "Content-Length: " + lenStr + "\r\n" +
+           "Connection: close\r\n" +
+           web.headers(res) +
+           "\r\n" + body);
+});
+
+# -----------------------------------------------------------------------------
+# Routing
+# -----------------------------------------------------------------------------
+
+types.function web.notFoundHandler = std.function((types.tuple(types.string, types.string, types.string, types.string) req), types.tuple(types.int, types.string, types.string), {
+    return(web.textResponse(404, "Not Found"));
+});
+
+types.function web.defaultRouter = std.function((types.string method, types.string path, types.tuple(types.string, types.string, types.string, types.string) req), types.tuple(types.int, types.string, types.string), {
+    return(web.notFoundHandler(req));
+});
+
+types.function web.createApp = std.function((), types.function((types.string, types.string, types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)), {
+    return(web.defaultRouter);
+});
+
+types.function web.get = std.function((
+    types.function((types.string, types.string, types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)) router,
+    types.string targetPath,
+    types.function((types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)) handler
+), types.function((types.string, types.string, types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)), {
+    return(std.function((types.string method, types.string path, types.tuple(types.string, types.string, types.string, types.string) req), types.tuple(types.int, types.string, types.string), {
+        return(std.if(method == "GET" && path == targetPath, {
+            return(handler(req));
+        }, {
+            return(router(method, path, req));
+        }));
+    }));
+});
+
+types.function web.post = std.function((
+    types.function((types.string, types.string, types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)) router,
+    types.string targetPath,
+    types.function((types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)) handler
+), types.function((types.string, types.string, types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)), {
+    return(std.function((types.string method, types.string path, types.tuple(types.string, types.string, types.string, types.string) req), types.tuple(types.int, types.string, types.string), {
+        return(std.if(method == "POST" && path == targetPath, {
+            return(handler(req));
+        }, {
+            return(router(method, path, req));
+        }));
+    }));
+});
+
+# -----------------------------------------------------------------------------
+# Server
+# -----------------------------------------------------------------------------
+
+types.function web.handleClient = std.function((
+    types.int client,
+    types.function((types.string, types.string, types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)) router
+), types.void, {
+    types.bool _timeout = net.setTimeout(client, 5000);
+    types.string requestText = net.recv(client, 4096);
+    std.if(types.length(requestText) > 0, {
+        types.tuple(types.string, types.string, types.string, types.string) req = web.parseRequest(requestText);
+        types.tuple(types.int, types.string, types.string) res = router(web.method(req), web.path(req), req);
+        types.string responseText = web.formatResponse(res);
+        types.int _sent = net.send(client, responseText);
+    }, {});
+});
+
+types.function web.listen = std.function((
+    types.function((types.string, types.string, types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)) router,
+    types.int port
+), types.void, {
+    io.printLn("[DEBUG] web.listen: Starting");
+    types.int server = net.listen(port);
+    io.printLn("[DEBUG] web.listen: net.listen returned");
+    
+    std.if(server == -1, {
+        io.printLn("Failed to listen on port " + types.cast(port, types.string));
+        os.exit(1);
+    }, {
+        io.printLn("[DEBUG] web.listen: server != -1, continuing");
+    });
+    
+    io.printLn("Listening on port " + types.cast(port, types.string));
+    io.printLn("[DEBUG] web.listen: About to enter while loop");
+    
+    std.while({ return(true); }, {
+        io.printLn("[DEBUG] web.listen: Calling net.accept");
+        types.int client = net.accept(server);
+        io.printLn("[DEBUG] web.listen: net.accept returned");
+        std.if(client != -1, {
+            io.printLn("Client connected");
+            web.handleClient(client, router);
+            io.printLn("Client disconnected");
+            net.close(client);
+        }, {
+            io.printLn("accept failed");
+        });
+    });
+});

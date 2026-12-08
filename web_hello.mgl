@@ -1,0 +1,20 @@
+use(":/std");
+use(":/io");
+use(":/types");
+use(":/web");
+
+types.function home = std.function((types.tuple(types.string, types.string, types.string, types.string) req), types.tuple(types.int, types.string, types.string), {
+    return(web.textResponse(200, "Hello, World!"));
+});
+
+types.function main = std.function((), types.void, {
+    io.printLn("=== PROGRAM STARTED ===");
+    io.printLn("Step 1: About to create app");
+    types.function((types.string, types.string, types.tuple(types.string, types.string, types.string, types.string)), types.tuple(types.int, types.string, types.string)) router = web.createApp();
+    io.printLn("Step 2: App created, adding route");
+    router = web.get(router, "/", home);
+    io.printLn("Step 3: Route added, starting server");
+    web.listen(router, 8080);
+});
+
+types.function std.entry = main;
