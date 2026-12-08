@@ -87,7 +87,6 @@ declare i64 @mg_crypto_md5(i64) nounwind
 declare i64 @mg_crypto_random_bytes(i64) nounwind
 """
 
-
 def effect(op, arg, stack, functions):
     """Stack after op. Each entry is the index of a function known at compile time, or None."""
     s = list(stack)
@@ -113,14 +112,14 @@ def effect(op, arg, stack, functions):
         s[-1] = None
     elif op == "ARR_CREATE":
         s.pop()
-        s.append(None)                          # 1 -> 1 (size -> array)
+        s.append(None)
     elif op == "ARR_GET":
         s.pop()
-        s[-1] = None                            # 2 -> 1 (array, index -> element)
+        s[-1] = None
     elif op == "ARR_SET":
-        del s[-3:]                              # 3 -> 0 (array, index, value -> void)
+        del s[-3:]
     elif op == "ARR_LEN":
-        s[-1] = None                            # 1 -> 1 (array -> length)
+        s[-1] = None
     elif op == "CALL":
         del s[len(s) - arg:]
         s[-1] = None
@@ -128,40 +127,35 @@ def effect(op, arg, stack, functions):
         del s[len(s) - arg:]
         s.append(None)
     elif op in ("RL_CLOSE", "RL_BEGIN", "RL_END"):
-        pass                                    # 0 → void
+        pass
     elif op in ("RL_SET_FPS", "RL_CLEAR", "RND_SEED", "TIME_SLEEP"):
-        s.pop()                                 # 1 → void
+        s.pop()
     elif op in ("RL_KEY_PRESSED", "RL_KEY_DOWN"):
         s.pop()
-        s.append(None)                          # 1 → bool
+        s.append(None)
     elif op == "RL_SHOULD_CLOSE":
-        s.append(None)                          # 0 → bool
+        s.append(None)
     elif op == "RL_INIT":
-        del s[-3:]                              # 3 → void
+        del s[-3:]
     elif op in ("RL_RECT", "RL_TEXT", "RL_LINE"):
-        del s[-5:]                              # 5 → void
+        del s[-5:]
     elif op == "RL_CIRCLE":
-        del s[-4:]                              # 4 → void
-
-    # new time / random
-    elif op in ("TIME_NOW", "TIME_MILLIS"):
-        s.append(None)                          # 0 → int
-    elif op == "RND_INT":
-        del s[-2:]
-        s.append(None)  
-        
+        del s[-4:]
     elif op == "NET_CLOSE":
-        s.pop()  # 1 -> 0
+        s.pop()
     elif op in ("NET_CONNECT", "NET_SEND", "NET_RECV"):
         s.pop()
-        s[-1] = None  # 2 -> 1
+        s[-1] = None
     elif op in ("NET_LISTEN", "NET_ACCEPT", "CRYPTO_SHA256", "CRYPTO_MD5", "CRYPTO_RANDOM"):
-        s[-1] = None  # 1 -> 1
-
+        s[-1] = None
+    elif op in ("TIME_NOW", "TIME_MILLIS"):
+        s.append(None)
+    elif op == "RND_INT":
+        del s[-2:]
+        s.append(None)
     elif op not in ("NEW_CELL", "JUMP", "RET", "TAILCALL"):
         raise CompileError(f"native: unsupported instruction {op}")
     return s
-
 
 def analyse(function, functions):
     """Reachable instructions with the (known-function) stack in front of each."""
@@ -526,52 +520,51 @@ class Emitter:
                 push(d, r)
             elif op == "TIME_SLEEP":
                 emit(f"  call void @mg_time_sleep(i64 {pop(d - 1)})")
-            
             elif op == "NET_CONNECT":
-                arg1 = pop(depth)
-                arg2 = pop(depth)
+                port = pop(depth)
+                host = pop(depth)
                 v = tmp()
-                emit(f" {v} = call i64 @mg_net_connect(i64 {arg2}, i64 {arg1})")
+                emit(f" {v} = call i64 @mg_net_connect(i64 {host}, i64 {port})")
                 push(depth, v)
             elif op == "NET_LISTEN":
-                arg1 = pop(depth)
+                port = pop(depth)
                 v = tmp()
-                emit(f" {v} = call i64 @mg_net_listen(i64 {arg1})")
+                emit(f" {v} = call i64 @mg_net_listen(i64 {port})")
                 push(depth, v)
             elif op == "NET_ACCEPT":
-                arg1 = pop(depth)
+                sock = pop(depth)
                 v = tmp()
-                emit(f" {v} = call i64 @mg_net_accept(i64 {arg1})")
+                emit(f" {v} = call i64 @mg_net_accept(i64 {sock})")
                 push(depth, v)
             elif op == "NET_SEND":
-                arg1 = pop(depth)
-                arg2 = pop(depth)
+                data = pop(depth)
+                sock = pop(depth)
                 v = tmp()
-                emit(f" {v} = call i64 @mg_net_send(i64 {arg2}, i64 {arg1})")
+                emit(f" {v} = call i64 @mg_net_send(i64 {sock}, i64 {data})")
                 push(depth, v)
             elif op == "NET_RECV":
-                arg1 = pop(depth)
-                arg2 = pop(depth)
+                max_len = pop(depth)
+                sock = pop(depth)
                 v = tmp()
-                emit(f" {v} = call i64 @mg_net_recv(i64 {arg2}, i64 {arg1})")
+                emit(f" {v} = call i64 @mg_net_recv(i64 {sock}, i64 {max_len})")
                 push(depth, v)
             elif op == "NET_CLOSE":
-                arg1 = pop(depth)
-                emit(f" call void @mg_net_close(i64 {arg1})")
+                sock = pop(depth)
+                emit(f" call void @mg_net_close(i64 {sock})")
             elif op == "CRYPTO_SHA256":
-                arg1 = pop(depth)
+                data = pop(depth)
                 v = tmp()
-                emit(f" {v} = call i64 @mg_crypto_sha256(i64 {arg1})")
+                emit(f" {v} = call i64 @mg_crypto_sha256(i64 {data})")
                 push(depth, v)
             elif op == "CRYPTO_MD5":
-                arg1 = pop(depth)
+                data = pop(depth)
                 v = tmp()
-                emit(f" {v} = call i64 @mg_crypto_md5(i64 {arg1})")
+                emit(f" {v} = call i64 @mg_crypto_md5(i64 {data})")
                 push(depth, v)
             elif op == "CRYPTO_RANDOM":
-                arg1 = pop(depth)
+                n = pop(depth)
                 v = tmp()
-                emit(f" {v} = call i64 @mg_crypto_random_bytes(i64 {arg1})")
+                emit(f" {v} = call i64 @mg_crypto_random_bytes(i64 {n})")
                 push(depth, v)
         emit("}")
         return f"; {function.name}\n" + "\n".join(L)
