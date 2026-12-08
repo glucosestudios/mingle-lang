@@ -1,0 +1,33 @@
+use(":/core/compiler");
+use(":/std");
+use(":/types");
+
+# Connect to a host:port, returns socket handle or -1 on error
+types.function net.connect = core.compiler.intrinsic((types.string host, types.int port), types.int, {
+    core.compiler.emit("NET_CONNECT");
+});
+
+# Listen on a port, returns server socket or -1 on error
+types.function net.listen = core.compiler.intrinsic((types.int port), types.int, {
+    core.compiler.emit("NET_LISTEN");
+});
+
+# Accept a connection, returns client socket or -1 on error
+types.function net.accept = core.compiler.intrinsic((types.int server_sock), types.int, {
+    core.compiler.emit("NET_ACCEPT");
+});
+
+# Send data, returns bytes sent or -1 on error
+types.function net.send = core.compiler.intrinsic((types.int sock, types.string data), types.int, {
+    core.compiler.emit("NET_SEND");
+});
+
+# Receive up to max_len bytes
+types.function net.recv = core.compiler.intrinsic((types.int sock, types.int max_len), types.string, {
+    core.compiler.emit("NET_RECV");
+});
+
+# Close a socket
+types.function net.close = core.compiler.intrinsic((types.int sock), types.void, {
+    core.compiler.emit("NET_CLOSE");
+});

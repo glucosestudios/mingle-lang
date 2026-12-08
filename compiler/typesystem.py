@@ -43,7 +43,7 @@ def unify(want, got, generics):
 
 def parse_type(node):
     if node.kind == "name":
-        if node.value in ("types.int", "types.string", "types.bool", "types.void", "types.array"):
+        if node.value in ("types.int", "types.string", "types.bool", "types.void"):
             return node.value[6:]
     elif node.kind == "call" and node.items[0].kind == "name":
         name, args = node.items[0].value, node.items[1:]

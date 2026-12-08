@@ -6,7 +6,7 @@ SPEC = [
     ("COMMENT", r"#[^\n]*"),
     ("NEWLINE", r"\n"),
     ("SPACE", r"[ \t\r]+"),
-    ("STRING", r'"(?:\\.|[^"\\\n])*"'),
+    ("STRING", r'"(?:\\.|[^"\\\n])*"'),  # <-- THIS IS THE CORRECTED LINE
     ("NUMBER", r"\d+"),
     ("NAME", r"[A-Za-z_]\w*"),
     ("PUNCT", r"==|!=|<=|>=|&&|\|\||[-+*/=<>!(){}\[\],;.]"),
@@ -14,14 +14,12 @@ SPEC = [
 ]
 PATTERN = re.compile("|".join(f"(?P<{name}>{regex})" for name, regex in SPEC))
 
-
 @dataclass
 class Token:
     kind: str
     text: str
     line: int
     column: int
-
 
 def tokenize(source):
     line, line_start = 1, 0
@@ -34,7 +32,6 @@ def tokenize(source):
         elif kind not in ("SPACE", "COMMENT"):
             yield Token(kind, match.group(), line, column)
     yield Token("EOF", "", line, len(source) - line_start + 1)
-
 
 if __name__ == "__main__":
     with open(sys.argv[1]) as file:

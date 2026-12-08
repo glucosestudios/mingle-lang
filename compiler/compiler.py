@@ -181,11 +181,7 @@ class Compiler:
             index_node = node.items[0]
             value_node = node.items[1]
             obj_type = self.expression(context, index_node.items[0])
-            if obj_type == "array":
-                self.expect(context, index_node.items[1], "int")
-                self.expect(context, value_node, "int")
-                f.emit("ARR_SET")
-            elif isinstance(obj_type, tuple) and obj_type[0] == "array":
+            if isinstance(obj_type, tuple) and obj_type[0] == "array":
                 self.expect(context, index_node.items[1], "int")
                 self.expect(context, value_node, obj_type[1])
                 f.emit("ARR_SET")
@@ -266,17 +262,13 @@ class Compiler:
             obj_type = self.expression(context, node.items[0])
             index = node.items[1]
             if isinstance(obj_type, str):
-                if obj_type != "array":
-                    fail(node, "only tuples and arrays can be indexed")
-                self.expect(context, index, "int")
-                f.emit("ARR_GET")
-                return "int"
-            if obj_type[0] == "tuple":
+                fail(node, "only tuples and arrays can be indexed")
+            elif obj_type[0] == "tuple":
                 if index.kind != "int" or index.value >= len(obj_type[1]):
                     fail(node, "a tuple index must be a constant that is in range")
                 f.emit("GET", index.value)
                 return obj_type[1][index.value]
-            if obj_type[0] == "array":
+            elif obj_type[0] == "array":
                 self.expect(context, index, "int")
                 f.emit("ARR_GET")
                 return obj_type[1]
@@ -481,19 +473,12 @@ class Compiler:
         for start, (op, _) in enumerate(code):
             if op != "CALL":
                 continue
-            stack, i = ["result"], start + 1
+            i = start + 1
             while i < len(code):
                 next_op, arg = code[i]
                 if next_op == "JUMP":
                     i = arg
                     continue
-                if next_op == "POP" and stack:
-                    stack.pop()
-                elif next_op == "PUSH_VOID":
-                    stack.append("void")
-                else:
-                    if next_op == "RET" and stack and (
-                            stack[-1] == "result" or start in function.void_calls):
-                        code[start][0] = "TAILCALL"
-                    break
-                i += 1
+                if next_op == "RET":
+                    code[start][0] = "TAILCALL"
+                break

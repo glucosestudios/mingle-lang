@@ -23,7 +23,19 @@ RUNTIME = Path(__file__).resolve().parent.parent / "runtime"
 
 BINARY = {"ADD": "add", "SUB": "sub", "MUL": "mul"}
 COMPARE = {"LT": "slt", "LE": "sle", "EQ": "eq"}
-STRING_CALLS = {"CONCAT": "mg_concat", "CHAR_AT": "mg_char_at", "STR_EQ": "mg_str_eq"}
+STRING_CALLS = {
+    "CONCAT": "mg_concat", 
+    "CHAR_AT": "mg_char_at", 
+    "STR_EQ": "mg_str_eq",
+    "NET_CONNECT": "mg_net_connect",
+    "NET_LISTEN": "mg_net_listen",
+    "NET_ACCEPT": "mg_net_accept",
+    "NET_SEND": "mg_net_send",
+    "NET_RECV": "mg_net_recv",
+    "CRYPTO_SHA256": "mg_crypto_sha256",
+    "CRYPTO_MD5": "mg_crypto_md5",
+    "CRYPTO_RANDOM": "mg_crypto_random_bytes"
+}
 JUMPS = ("JUMP", "JUMP_IF_FALSE")
 ENDS = ("JUMP", "JUMP_IF_FALSE", "RET", "TAILCALL")
 
@@ -64,6 +76,15 @@ declare i64 @mg_arr_create(i64) nounwind
 declare i64 @mg_arr_get(i64, i64) nounwind
 declare void @mg_arr_set(i64, i64, i64) nounwind
 declare i64 @mg_arr_len(i64) nounwind
+declare i64 @mg_net_connect(i64, i64) nounwind
+declare i64 @mg_net_listen(i64) nounwind
+declare i64 @mg_net_accept(i64) nounwind
+declare i64 @mg_net_send(i64, i64) nounwind
+declare i64 @mg_net_recv(i64, i64) nounwind
+declare void @mg_net_close(i64) nounwind
+declare i64 @mg_crypto_sha256(i64) nounwind
+declare i64 @mg_crypto_md5(i64) nounwind
+declare i64 @mg_crypto_random_bytes(i64) nounwind
 """
 
 
@@ -127,7 +148,15 @@ def effect(op, arg, stack, functions):
         s.append(None)                          # 0 → int
     elif op == "RND_INT":
         del s[-2:]
-        s.append(None)                          # 2 → int
+        s.append(None)  
+        
+    elif op == "NET_CLOSE":
+        s.pop()  # 1 -> 0
+    elif op in ("NET_CONNECT", "NET_LISTEN", "NET_ACCEPT", "NET_RECV", 
+                "CRYPTO_SHA256", "CRYPTO_MD5", "CRYPTO_RANDOM"):
+        if op in ("NET_CONNECT", "NET_RECV"):
+            s.pop()
+        s.append(None)
 
     elif op not in ("NEW_CELL", "JUMP", "RET", "TAILCALL"):
         raise CompileError(f"native: unsupported instruction {op}")
@@ -536,6 +565,8 @@ def link(ir, output, opt=3, keep_ir=None):
             str(RUNTIME / "mgrt.c"),
             str(RUNTIME / "raylib_wrap.c"),
             str(RUNTIME / "extra_wrap.c"),
+            str(RUNTIME / "net.c"),
+            str(RUNTIME / "crypto.c"),
             "-lraylib", "-lm", "-ldl", "-lpthread", "-lGL", "-lX11",
         ]
         result = subprocess.run(command, capture_output=True, text=True)

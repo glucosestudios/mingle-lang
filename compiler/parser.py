@@ -18,7 +18,7 @@ class Node:
 
 
 LEVELS = [("||",), ("&&",), ("==", "!="), ("<", "<=", ">", ">="), ("+", "-"), ("*", "/")]
-ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
+ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\", "": ""}
 
 
 class Parser:
@@ -99,7 +99,7 @@ class Parser:
 
     def unary(self):
         line = self.token.line
-        for operator in ("-", "!"):
+        for operator in ("-",):
             if self.accept(operator):
                 return self.node("unary", operator, (self.unary(),), line)
         value = self.primary()

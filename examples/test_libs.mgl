@@ -1,0 +1,48 @@
+use(":/std");
+use(":/io");
+use(":/types");
+use(":/net");
+use(":/crypto");
+use(":/json");
+
+types.function testCrypto = std.function((), types.void, {
+    types.string hash = crypto.sha256("hello");
+    io.printLn("SHA-256 of 'hello': ");
+    io.printLn(hash);
+    
+    types.string md5 = crypto.md5("test");
+    io.printLn("MD5 of 'test': ");
+    io.printLn(md5);
+});
+
+types.function testJson = std.function((), types.void, {
+    types.tuple(types.int, types.int) val = json.int(42);
+    types.string s = json.stringify(val);
+    io.printLn("JSON int: ");
+    io.printLn(s);
+    
+    types.tuple(types.int, types.int) parsed = json.parse("123");
+    io.printLn("Parsed 123, tag: ");
+    io.printLn(types.cast(parsed[0], types.string));
+});
+
+types.function testNet = std.function((), types.void, {
+    # Simple echo client test
+    types.int sock = net.connect("example.com", 80);
+    std.if(sock >= 0, {
+        types.string req = "GET / HTTP/1.0\r\nHost: example.com\r\n\r\n";
+        net.send(sock, req);
+        types.string resp = net.recv(sock, 1024);
+        io.printLn("Received: ");
+        io.printLn(resp);
+        net.close(sock);
+    }, {
+        io.printLn("Connection failed");
+    });
+});
+
+types.function std.entry = std.function((), types.void, {
+    testCrypto();
+    testJson();
+    # testNet();  # Uncomment to test networking
+});

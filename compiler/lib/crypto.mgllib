@@ -1,0 +1,18 @@
+use(":/core/compiler");
+use(":/std");
+use(":/types");
+
+# SHA-256 hash, returns hex string
+types.function crypto.sha256 = core.compiler.intrinsic((types.string data), types.string, {
+    core.compiler.emit("CRYPTO_SHA256");
+});
+
+# MD5 hash, returns hex string
+types.function crypto.md5 = core.compiler.intrinsic((types.string data), types.string, {
+    core.compiler.emit("CRYPTO_MD5");
+});
+
+# Generate n random bytes
+types.function crypto.randomBytes = core.compiler.intrinsic((types.int n), types.string, {
+    core.compiler.emit("CRYPTO_RANDOM");
+});
