@@ -39,4 +39,5 @@ See [`langspec.md`](langspec.md) for the language specification.
 
 ## License
 
+`mingle-lang` is coded with assistance from LLM tools.
 See the repository for licensing information.

@@ -22,7 +22,7 @@ def main():
     
     coll = Collector()
     try:
-        prog = Program(Path(__file__).parent / "lib", coll)
+        prog = Program(Path(__file__).resolve().parent / "lib", coll)
         prog.load(args.source)
         comp = Compiler(prog, coll)
         entry = comp.compile()
